@@ -35,11 +35,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const loadProfile = useCallback(async (userId: string) => {
-    const { data: prof } = await supabase
+    let { data: prof } = await supabase
       .from("profiles")
       .select("*")
       .eq("id", userId)
       .maybeSingle();
+
+    // Zelfherstel: is er (nog) geen profiel, maak er dan meteen één aan.
+    // Dit vangt gevallen op waarin het profiel bij registreren niet is
+    // opgeslagen (timing/rechten), zodat de gebruiker nooit vastloopt.
+    if (!prof) {
+      const { data: userRes } = await supabase.auth.getUser();
+      const user = userRes.user;
+      const metaName = (user?.user_metadata?.display_name as string) || "";
+      const fallbackName = user?.email ? user.email.split("@")[0] : "Gezinslid";
+      const palette = ["#0EA5A4", "#6366F1", "#EC4899", "#F59E0B"];
+      const { data: created } = await supabase
+        .from("profiles")
+        .upsert(
+          {
+            id: userId,
+            display_name: metaName || fallbackName,
+            color: palette[Math.floor(Math.random() * palette.length)],
+          },
+          { onConflict: "id" },
+        )
+        .select("*")
+        .maybeSingle();
+      prof = created ?? null;
+    }
 
     setProfile(prof ?? null);
 
@@ -95,17 +119,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signUp = useCallback(
     async (email: string, password: string, displayName: string) => {
-      const { data, error } = await supabase.auth.signUp({ email, password });
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        // Bewaar de naam in de accountgegevens zodat het profiel 'm altijd heeft.
+        options: { data: { display_name: displayName } },
+      });
       if (error) throw error;
       const userId = data.user?.id;
       if (userId) {
-        // Maak meteen een profiel aan (nog zonder huishouden).
+        // Maak meteen een profiel aan (nog zonder huishouden). upsert zodat een
+        // eventueel later zelfherstel (loadProfile) niet botst.
         const palette = ["#0EA5A4", "#6366F1", "#EC4899", "#F59E0B"];
-        await supabase.from("profiles").insert({
-          id: userId,
-          display_name: displayName,
-          color: palette[Math.floor(Math.random() * palette.length)],
-        });
+        await supabase.from("profiles").upsert(
+          {
+            id: userId,
+            display_name: displayName,
+            color: palette[Math.floor(Math.random() * palette.length)],
+          },
+          { onConflict: "id" },
+        );
       }
     },
     [],
