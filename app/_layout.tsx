@@ -1,4 +1,9 @@
-import { Stack, useRouter, useSegments } from "expo-router";
+import {
+  Stack,
+  useRootNavigationState,
+  useRouter,
+  useSegments,
+} from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
@@ -18,9 +23,12 @@ function useAuthRedirect() {
   const { session, profile, household, loading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  const navState = useRootNavigationState();
 
   useEffect(() => {
     if (loading) return;
+    // Wacht tot de navigatie klaar is; anders "REPLACE not handled by navigator".
+    if (!navState?.key) return;
 
     const group = segments[0];
     const inAuth = group === "(auth)";
@@ -41,7 +49,7 @@ function useAuthRedirect() {
     if (inAuth || inOnboarding) {
       router.replace("/(tabs)");
     }
-  }, [session, profile, household, loading, segments, router]);
+  }, [session, profile, household, loading, segments, router, navState?.key]);
 }
 
 function RootNavigator() {

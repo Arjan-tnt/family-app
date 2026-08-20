@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { localDateKey, scheduledToday } from "@/lib/date";
 import { supabase } from "@/lib/supabase";
@@ -34,6 +34,9 @@ export function useTasks(
   const [completions, setCompletions] = useState<TaskCompletion[]>([]);
   const [loading, setLoading] = useState(true);
   const today = localDateKey();
+  // Uniek per hook-instantie: voorkomt kanaalnaam-botsingen als meerdere
+  // schermen deze hook tegelijk gebruiken (Vandaag + Gewoontes).
+  const channelId = useRef(Math.random().toString(36).slice(2)).current;
 
   const load = useCallback(async () => {
     if (!householdId) {
@@ -68,7 +71,7 @@ export function useTasks(
   useEffect(() => {
     if (!householdId) return;
     const channel = supabase
-      .channel(`tasks-${householdId}`)
+      .channel(`tasks-${householdId}-${channelId}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "task_completions", filter: `household_id=eq.${householdId}` },

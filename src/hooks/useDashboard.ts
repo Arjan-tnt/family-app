@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { supabase } from "@/lib/supabase";
 import type { HabitStreak, LeaderboardRow } from "@/types/database";
@@ -17,6 +17,7 @@ export interface DashboardMember extends LeaderboardRow {
 export function useDashboard(householdId: string | null | undefined) {
   const [members, setMembers] = useState<DashboardMember[]>([]);
   const [loading, setLoading] = useState(true);
+  const channelId = useRef(Math.random().toString(36).slice(2)).current;
 
   const load = useCallback(async () => {
     if (!householdId) {
@@ -68,7 +69,7 @@ export function useDashboard(householdId: string | null | undefined) {
   useEffect(() => {
     if (!householdId) return;
     const channel = supabase
-      .channel(`dashboard-${householdId}`)
+      .channel(`dashboard-${householdId}-${channelId}`)
       .on(
         "postgres_changes",
         {

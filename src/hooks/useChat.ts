@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { supabase } from "@/lib/supabase";
 import type { Message } from "@/types/database";
@@ -10,6 +10,7 @@ export function useChat(
 ) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
+  const channelId = useRef(Math.random().toString(36).slice(2)).current;
 
   const load = useCallback(async () => {
     if (!householdId) {
@@ -35,7 +36,7 @@ export function useChat(
   useEffect(() => {
     if (!householdId) return;
     const channel = supabase
-      .channel(`chat-${householdId}`)
+      .channel(`chat-${householdId}-${channelId}`)
       .on(
         "postgres_changes",
         {
