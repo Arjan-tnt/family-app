@@ -148,9 +148,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await supabase.auth.signOut();
   }, []);
 
+  // Levert gegarandeerd een profiel-id op voor de ingelogde gebruiker en maakt
+  // het profiel aan als het (nog) niet bestaat. Onafhankelijk van React-state,
+  // zodat gezin-aanmaken/aansluiten nooit vastloopt op timing.
+  const ensureProfileId = useCallback(async (): Promise<string> => {
+    const { data: userRes, error: userErr } = await supabase.auth.getUser();
+    if (userErr) throw userErr;
+    const user = userRes.user;
+    if (!user) {
+      throw new Error("Je bent niet ingelogd. Log opnieuw in en probeer het nog eens.");
+    }
+
+    const { data: existing, error: selErr } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (selErr) throw selErr;
+    if (existing) return existing.id;
+
+    const metaName = (user.user_metadata?.display_name as string) || "";
+    const fallbackName = user.email ? user.email.split("@")[0] : "Gezinslid";
+    const palette = ["#0EA5A4", "#6366F1", "#EC4899", "#F59E0B"];
+    const { data: created, error: insErr } = await supabase
+      .from("profiles")
+      .upsert(
+        {
+          id: user.id,
+          display_name: metaName || fallbackName,
+          color: palette[Math.floor(Math.random() * palette.length)],
+        },
+        { onConflict: "id" },
+      )
+      .select("id")
+      .single();
+    if (insErr) throw insErr;
+    return created.id;
+  }, []);
+
   const createHousehold = useCallback(
     async (name: string) => {
-      if (!profile) throw new Error("Geen profiel");
+      const profileId = await ensureProfileId();
       const { data: hh, error } = await supabase
         .from("households")
         .insert({ name })
@@ -160,26 +198,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { error: upErr } = await supabase
         .from("profiles")
         .update({ household_id: hh.id, is_admin: true })
-        .eq("id", profile.id);
+        .eq("id", profileId);
       if (upErr) throw upErr;
 
       // Zaai een paar voorbeeldtaken zodat de app meteen gevuld is.
       await supabase.from("tasks").insert([
-        { household_id: hh.id, created_by: profile.id, title: "Vaatwasser inruimen", kind: "daily", points: 10, schedule_days: [] },
-        { household_id: hh.id, created_by: profile.id, title: "Tafel dekken", kind: "daily", points: 10, schedule_days: [] },
-        { household_id: hh.id, created_by: profile.id, title: "Tafel afruimen", kind: "daily", points: 10, schedule_days: [] },
-        { household_id: hh.id, created_by: profile.id, title: "Zolder opruimen (2 min)", notes: "Elke dag een paar minuten — zo wordt de zolder vanzelf opgeruimd.", kind: "habit", points: 15, schedule_days: [] },
-        { household_id: hh.id, created_by: profile.id, title: "Papieren/administratie ordenen (2 min)", kind: "habit", points: 15, schedule_days: [] },
+        { household_id: hh.id, created_by: profileId, title: "Vaatwasser inruimen", kind: "daily", points: 10, schedule_days: [] },
+        { household_id: hh.id, created_by: profileId, title: "Tafel dekken", kind: "daily", points: 10, schedule_days: [] },
+        { household_id: hh.id, created_by: profileId, title: "Tafel afruimen", kind: "daily", points: 10, schedule_days: [] },
+        { household_id: hh.id, created_by: profileId, title: "Zolder opruimen (2 min)", notes: "Elke dag een paar minuten — zo wordt de zolder vanzelf opgeruimd.", kind: "habit", points: 15, schedule_days: [] },
+        { household_id: hh.id, created_by: profileId, title: "Papieren/administratie ordenen (2 min)", kind: "habit", points: 15, schedule_days: [] },
       ]);
 
       await refresh();
     },
-    [profile, refresh],
+    [ensureProfileId, refresh],
   );
 
   const joinHousehold = useCallback(
     async (inviteCode: string) => {
-      if (!profile) throw new Error("Geen profiel");
+      const profileId = await ensureProfileId();
       const { data: hh, error } = await supabase
         .from("households")
         .select("*")
@@ -190,11 +228,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { error: upErr } = await supabase
         .from("profiles")
         .update({ household_id: hh.id })
-        .eq("id", profile.id);
+        .eq("id", profileId);
       if (upErr) throw upErr;
       await refresh();
     },
-    [profile, refresh],
+    [ensureProfileId, refresh],
   );
 
   const updateProfile = useCallback(
