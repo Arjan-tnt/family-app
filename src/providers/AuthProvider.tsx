@@ -188,51 +188,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const createHousehold = useCallback(
     async (name: string) => {
-      const profileId = await ensureProfileId();
-      const { data: hh, error } = await supabase
-        .from("households")
-        .insert({ name })
-        .select()
-        .single();
+      // Via SECURITY DEFINER-functie: omzeilt de RLS-timing (je bent nog geen
+      // lid bij het aanmaken) en maakt profiel + gezin + voorbeeldtaken atomair.
+      const { error } = await supabase.rpc("create_household", { p_name: name });
       if (error) throw error;
-      const { error: upErr } = await supabase
-        .from("profiles")
-        .update({ household_id: hh.id, is_admin: true })
-        .eq("id", profileId);
-      if (upErr) throw upErr;
-
-      // Zaai een paar voorbeeldtaken zodat de app meteen gevuld is.
-      await supabase.from("tasks").insert([
-        { household_id: hh.id, created_by: profileId, title: "Vaatwasser inruimen", kind: "daily", points: 10, schedule_days: [] },
-        { household_id: hh.id, created_by: profileId, title: "Tafel dekken", kind: "daily", points: 10, schedule_days: [] },
-        { household_id: hh.id, created_by: profileId, title: "Tafel afruimen", kind: "daily", points: 10, schedule_days: [] },
-        { household_id: hh.id, created_by: profileId, title: "Zolder opruimen (2 min)", notes: "Elke dag een paar minuten — zo wordt de zolder vanzelf opgeruimd.", kind: "habit", points: 15, schedule_days: [] },
-        { household_id: hh.id, created_by: profileId, title: "Papieren/administratie ordenen (2 min)", kind: "habit", points: 15, schedule_days: [] },
-      ]);
-
       await refresh();
     },
-    [ensureProfileId, refresh],
+    [refresh],
   );
 
   const joinHousehold = useCallback(
     async (inviteCode: string) => {
-      const profileId = await ensureProfileId();
-      const { data: hh, error } = await supabase
-        .from("households")
-        .select("*")
-        .eq("invite_code", inviteCode.trim().toUpperCase())
-        .maybeSingle();
+      const { error } = await supabase.rpc("join_household", {
+        p_code: inviteCode,
+      });
       if (error) throw error;
-      if (!hh) throw new Error("Geen gezin gevonden met deze code.");
-      const { error: upErr } = await supabase
-        .from("profiles")
-        .update({ household_id: hh.id })
-        .eq("id", profileId);
-      if (upErr) throw upErr;
       await refresh();
     },
-    [ensureProfileId, refresh],
+    [refresh],
   );
 
   const updateProfile = useCallback(
