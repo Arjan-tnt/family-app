@@ -3,7 +3,7 @@ import * as store from "./store.js";
 import { beoordeel } from "./check.js";
 import { spreek, stopSpreken, luister, stopLuisteren, kanLuisteren, waaromNietLuisteren, isIOS, stemmenVoor, zetStem, opStemmen } from "./speech.js";
 import { tekenTrend, trendTabel } from "./grafiek.js";
-import { BLOK_MINUTEN, PAUZE_MINUTEN, DAGDOEL_PER_VAK, INACTIEF_NA_SEC } from "./config.js";
+import { BLOK_MINUTEN, PAUZE_MINUTEN, DAGDOEL_PER_VAK, INACTIEF_NA_SEC, PAUZE_MUZIEK } from "./config.js";
 
 const app = document.getElementById("app");
 const $ = (id) => document.getElementById(id);
@@ -249,6 +249,18 @@ function inPauze() {
 
 function toonPauze() {
   toon("t-pauze");
+  if (PAUZE_MUZIEK.length) {
+    const n = store.timerStatus().liedje ?? 0;
+    const lied = PAUZE_MUZIEK[((n % PAUZE_MUZIEK.length) + PAUZE_MUZIEK.length) % PAUZE_MUZIEK.length];
+    $("liedTitel").textContent = lied.titel;
+    const f = document.createElement("iframe");
+    f.src = `https://www.youtube-nocookie.com/embed/${lied.id}?autoplay=1&playsinline=1&rel=0&modestbranding=1`;
+    f.title = lied.titel;
+    f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    f.allowFullscreen = true;
+    $("video").appendChild(f);
+    $("muziek").hidden = false;
+  }
   const tik = () => {
     const rest = (store.timerStatus().pauzeTot - Date.now()) / 1000;
     if (rest <= 0) {
@@ -297,7 +309,10 @@ function speel(vak, keuze) {
     store.telSeconden(vak.id, 1);
     vakVandaag++;
     if (t.gespeeld >= BLOK) {
-      store.bewaarTimer({ gespeeld: 0, pauzeTot: Date.now() + PAUZE });
+      // elke ronde het volgende nummer
+      const liedje = store.voorkeur("liedje", -1) + 1;
+      store.bewaarVoorkeur("liedje", liedje);
+      store.bewaarTimer({ gespeeld: 0, pauzeTot: Date.now() + PAUZE, liedje });
       store.flush();
       spreek("Goed gewerkt! Tijd voor vijf minuten pauze.", "nl-NL");
       toonPauze();

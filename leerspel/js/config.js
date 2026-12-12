@@ -11,3 +11,12 @@ export const BLOK_MINUTEN = 20;   // zo lang spelen, dan pauze
 export const PAUZE_MINUTEN = 5;   // pauzeduur (spel is dan geblokkeerd)
 export const DAGDOEL_PER_VAK = 20; // minuten per vak per dag
 export const INACTIEF_NA_SEC = 60; // geen actie -> tijd telt niet mee
+
+// Muziek tijdens de pauze (YouTube-video-id's). Elke ronde het volgende nummer.
+export const PAUZE_MUZIEK = [
+  { titel: "Freya Skye – Gold's Gone", id: "pbHaLvebMdA" },
+  { titel: "Freya Skye – Walk Over", id: "4XawEYg_Q6E" },
+  { titel: "Freya Skye – Who I Thought I Knew", id: "usqG6n6BWak" },
+  { titel: "Freya Skye – Can't Fake It", id: "QWP9swKl8p4" },
+  { titel: "Freya Skye – Winter Dream", id: "Q8uMYJhK5BA" },
+];
