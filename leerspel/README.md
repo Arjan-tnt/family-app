@@ -30,7 +30,17 @@ De site moet via https draaien voor de microfoon.
 cd leerspel && python3 -m http.server 8000
 ```
 
-Open http://localhost:8000. Hosten kan op elke statische host (GitHub Pages, Netlify, Vercel).
+Open http://localhost:8000.
+
+## Online
+
+Live op https://1b4huiswerkapp.netlify.app (Netlify, gratis). Nieuwe versie uploaden:
+
+```bash
+cd leerspel && zip -qr /tmp/site.zip . -x README.md
+curl -X POST -H "Authorization: Bearer <netlify-token>" -H "Content-Type: application/zip" \
+  --data-binary @/tmp/site.zip https://api.netlify.com/api/v1/sites/1b4huiswerkapp.netlify.app/deploys
+```
 
 ## Woorden of vakken toevoegen
 
