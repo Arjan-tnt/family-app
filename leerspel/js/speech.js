@@ -91,68 +91,100 @@ export const waaromNietLuisteren = iosAndereBrowser
 
 let actief = null;
 
-/** Luister één keer. Geeft een lijst met mogelijke zinnen terug (kan leeg zijn). */
-export function luister(lang, maxMs = 8000) {
+/**
+ * Luister naar één antwoord. Geeft een lijst met mogelijke zinnen terug (kan leeg zijn).
+ * Safari op iPad/iPhone stopt de herkenning vaak al na een tel stilte. Daarom
+ * luisteren we doorlopend, stoppen we zelf na een korte stilte nadat er iets
+ * gezegd is, en starten we opnieuw als de browser te vroeg stopt.
+ */
+export function luister(lang, maxMs = 10000, stilteMs = 1300) {
   stopLuisteren();
   return new Promise((resolve, reject) => {
     if (!kanLuisteren) return reject(new Error(waaromNietLuisteren));
-    const rec = new Rec();
-    actief = rec;
-    rec.lang = lang;
-    rec.interimResults = false;
-    rec.continuous = false;
-    rec.maxAlternatives = 5;
-    let resultaat = [];
+    const t0 = Date.now();
+    let resultaat = [];   // definitieve alternatieven
+    let tussen = "";      // voorlopige tekst
     let fout = null;
     let klaar = false;
     let gestart = false;
+    let pogingen = 0;
+    let rec = null;
+    let stilteTimer = null;
 
     const afronden = () => {
       if (klaar) return;
       klaar = true;
-      clearTimeout(stopTimer);
+      clearTimeout(stilteTimer);
       clearTimeout(startWacht);
-      clearTimeout(vangnet);
-      if (actief === rec) actief = null;
-      fout ? reject(fout) : resolve(resultaat);
+      clearTimeout(maxTimer);
+      try { rec && rec.abort(); } catch {}
+      if (actief && actief.rec === rec) actief = null;
+      if (!resultaat.length && tussen) resultaat = [tussen];
+      fout && !resultaat.length ? reject(fout) : resolve(resultaat);
     };
-    // Begint de microfoon niet binnen 4 seconden, dan werkt het hier niet.
+
     const startWacht = setTimeout(() => {
-      if (gestart) return;
+      if (gestart || klaar) return;
       fout = new Error("De microfoon start niet. Controleer of de site de microfoon mag gebruiken" +
         (isIOS ? " en of Dicteren aan staat (Instellingen > Algemeen > Toetsenbord)." : "."));
-      try { rec.abort(); } catch {}
       afronden();
     }, 4000);
-    const stopTimer = setTimeout(() => { try { rec.stop(); } catch {} }, maxMs);
-    // Laatste vangnet: nooit langer dan maxMs + 3 s blijven hangen.
-    const vangnet = setTimeout(() => { try { rec.abort(); } catch {} afronden(); }, maxMs + 3000);
+    const maxTimer = setTimeout(afronden, maxMs);
 
-    rec.onstart = () => { gestart = true; };
-    rec.onaudiostart = () => { gestart = true; };
-    rec.onresult = (e) => {
-      const r = e.results[e.results.length - 1];
-      resultaat = Array.from(r).map((a) => a.transcript);
-    };
-    rec.onerror = (e) => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed")
-        fout = new Error("Geen toegang tot de microfoon. Sta de microfoon toe voor deze site" +
-          (isIOS ? " en zet Dicteren aan (Instellingen > Algemeen > Toetsenbord)." : "."));
-      else if (e.error !== "no-speech" && e.error !== "aborted") fout = new Error("Luisteren lukte niet (" + e.error + ").");
-    };
-    rec.onend = afronden;
-    try {
+    function begin() {
+      rec = new Rec();
+      actief = { rec, afronden };
+      rec.lang = lang;
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.maxAlternatives = 5;
+      rec.onstart = () => { gestart = true; };
+      rec.onaudiostart = () => { gestart = true; };
+      rec.onresult = (e) => {
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const r = e.results[i];
+          if (r.isFinal) {
+            resultaat = Array.from(r).map((x) => x.transcript.trim()).filter(Boolean);
+            if (resultaat.length) return afronden();
+          } else {
+            tussen = r[0].transcript.trim();
+          }
+        }
+        // iets gehoord maar nog niet definitief: stop na korte stilte
+        clearTimeout(stilteTimer);
+        stilteTimer = setTimeout(afronden, stilteMs);
+      };
+      rec.onerror = (e) => {
+        if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+          fout = new Error("Geen toegang tot de microfoon. Sta de microfoon toe voor deze site" +
+            (isIOS ? " en zet Dicteren aan (Instellingen > Algemeen > Toetsenbord)." : "."));
+          afronden();
+        } else if (e.error !== "no-speech" && e.error !== "aborted") {
+          fout = new Error("Luisteren lukte niet (" + e.error + ").");
+        }
+      };
+      rec.onend = () => {
+        if (klaar) return;
+        if (resultaat.length || tussen || fout) return afronden();
+        // Te vroeg gestopt zonder iets te horen: opnieuw beginnen zolang er tijd is.
+        if (Date.now() - t0 < maxMs - 800 && pogingen < 6) {
+          pogingen++;
+          setTimeout(() => { if (!klaar) { try { begin(); } catch (err) { fout = err; afronden(); } } }, 150);
+        } else afronden();
+      };
       rec.start();
-    } catch (err) {
-      fout = err;
-      afronden();
     }
+
+    // Direct starten: Safari wil dat de microfoon start binnen de tik.
+    try { begin(); } catch (err) { fout = err; afronden(); }
   });
 }
 
 export function stopLuisteren() {
   if (actief) {
-    try { actief.abort(); } catch {}
+    const a = actief;
     actief = null;
+    try { a.rec.abort(); } catch {}
+    a.afronden?.();
   }
 }

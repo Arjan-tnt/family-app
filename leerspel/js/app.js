@@ -399,7 +399,7 @@ function speel(vak, keuze) {
     $("micStatus").textContent = `Zeg het in het ${huidig.Ant.naam}...`;
     try {
       const opties = await luister(huidig.Ant.code);
-      if (beantwoord) return;
+      if (beantwoord || !document.contains(mic)) return;
       if (!opties.length) {
         $("micStatus").textContent = "Ik hoorde niks. Tik op de microfoon en probeer opnieuw, of typ.";
         return;
