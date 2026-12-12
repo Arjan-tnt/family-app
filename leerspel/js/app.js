@@ -1,7 +1,7 @@
 import { VAKKEN } from "./vakken/index.js";
 import * as store from "./store.js";
 import { beoordeel } from "./check.js";
-import { spreek, stopSpreken, luister, stopLuisteren, kanLuisteren, waaromNietLuisteren, isIOS, stemmenVoor, zetStem, opStemmen, debug, log } from "./speech.js";
+import { spreek, stopSpreken, luister, stopLuisteren, kanLuisteren, waaromNietLuisteren, isIOS, stemmenVoor, zetStem, opStemmen, debug, log, klaarMetPraten } from "./speech.js";
 import { tekenTrend, trendTabel } from "./grafiek.js";
 import { BLOK_MINUTEN, PAUZE_MINUTEN, DAGDOEL_PER_VAK, INACTIEF_NA_SEC, PAUZE_MUZIEK } from "./config.js";
 
@@ -416,14 +416,15 @@ function speel(vak, keuze) {
   async function startLuisteren() {
     if (beantwoord) return;
     const mic = $("mic");
-    if (mic.classList.contains("luistert")) return; // al aan het luisteren
+    // Tik tijdens het luisteren = klaar met praten
+    if (mic.classList.contains("luistert")) { klaarMetPraten(); $("micStatus").textContent = "Even luisteren wat je zei..."; return; }
     actie();
     // Werd er nog voorgelezen? Eerst stoppen en even wachten, anders breekt Safari de microfoon af.
     if (stopSpreken()) await new Promise((r) => setTimeout(r, 350));
     if (beantwoord) return;
     mic.classList.add("luistert");
     $("micStatus").classList.remove("micfout");
-    $("micStatus").textContent = `Zeg het in het ${huidig.Ant.naam}...`;
+    $("micStatus").textContent = `Zeg het in het ${huidig.Ant.naam}. Klaar? Tik nog een keer op de microfoon.`;
     try {
       const opties = await luister(huidig.Ant.code);
       log("opties", opties);

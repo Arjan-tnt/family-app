@@ -90,6 +90,8 @@ export const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && nav
 // Chrome, Firefox en Edge op iOS hebben wel de functie, maar die doet niets.
 const iosAndereBrowser = isIOS && /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
 export const kanLuisteren = !!Rec && !iosAndereBrowser;
+// Safari (Mac, iPad, iPhone): breekt niet-doorlopend luisteren direct af.
+const isSafari = /safari/i.test(ua) && !/chrome|chromium|crios|fxios|edg|android/i.test(ua);
 export const waaromNietLuisteren = iosAndereBrowser
   ? "Op iPad en iPhone werkt spreken alleen in Safari. Open de site in Safari, of typ je antwoord."
   : "Spreken werkt niet in deze browser. Probeer Safari of Chrome. Typen kan altijd.";
@@ -128,6 +130,7 @@ export function luister(lang, maxMs = 10000) {
     let stilteTimer = null;
     let stopTimer = null;
     let afgebroken = false; // Safari brak af ("aborted")
+    let gestopt = false;    // wij vroegen om te stoppen
 
     const afronden = (reden) => {
       if (klaar) return;
@@ -149,10 +152,12 @@ export function luister(lang, maxMs = 10000) {
     // Netjes stoppen (dan levert de browser nog het eindresultaat), met vangnet.
     const zachtStoppen = (reden) => {
       if (klaar) return;
+      if (gestopt) return;
+      gestopt = true;
       log("stop()", reden);
       try { rec && rec.stop(); } catch {}
       clearTimeout(stopTimer);
-      stopTimer = setTimeout(() => afronden(reden + " (geen onend)"), 1500);
+      stopTimer = setTimeout(() => afronden(reden + " (geen onend)"), 2500);
     };
 
     const startWacht = setTimeout(() => {
@@ -166,15 +171,16 @@ export function luister(lang, maxMs = 10000) {
 
     function begin() {
       rec = new Rec();
-      actief = { rec, afronden };
+      actief = { rec, afronden, klaarMetPraten: () => zachtStoppen("tik") };
       rec.lang = lang;
-      rec.continuous = false;
+      rec.continuous = isSafari;
       rec.interimResults = true;
       rec.maxAlternatives = 5;
       rec.onstart = () => { gestart = true; log("onstart", pogingen); };
       rec.onaudiostart = () => { gestart = true; geluid = true; log("onaudiostart"); };
       rec.onsoundstart = () => { geluid = true; };
       rec.onspeechstart = () => { geluid = true; log("onspeechstart"); };
+      rec.onspeechend = () => { log("onspeechend"); setTimeout(() => zachtStoppen("speechend"), 400); };
       rec.onresult = (e) => {
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const r = e.results[i];
@@ -200,7 +206,7 @@ export function luister(lang, maxMs = 10000) {
       rec.onend = () => {
         log("onend");
         if (klaar) return;
-        if (resultaat.length || tussen || fout) return afronden("onend");
+        if (resultaat.length || tussen || fout || gestopt) return afronden("onend");
         // Safari brak af: één keer opnieuw proberen, met wat rust ertussen.
         // Anders (te vroeg gestopt zonder iets): opnieuw zolang er tijd is.
         const max = afgebroken ? 1 : 4;
@@ -215,11 +221,17 @@ export function luister(lang, maxMs = 10000) {
         }
       };
       rec.start();
-      log("start()", lang, { spreekt: kanSpreken && speechSynthesis.speaking, pending: kanSpreken && speechSynthesis.pending });
+      log("start()", lang, { doorlopend: rec.continuous }, { spreekt: kanSpreken && speechSynthesis.speaking, pending: kanSpreken && speechSynthesis.pending });
     }
 
     try { begin(); } catch (err) { fout = err; afronden("start fout"); }
   });
+}
+
+/** De speler is klaar met praten: netjes stoppen zodat Safari het antwoord nog doorgeeft. */
+export function klaarMetPraten() {
+  if (actief?.klaarMetPraten) { actief.klaarMetPraten(); return true; }
+  return false;
 }
 
 export function stopLuisteren() {
