@@ -396,6 +396,7 @@ function speel(vak, keuze) {
     stopSpreken();
     const mic = $("mic");
     mic.classList.add("luistert");
+    $("micStatus").classList.remove("micfout");
     $("micStatus").textContent = `Zeg het in het ${huidig.Ant.naam}...`;
     try {
       const opties = await luister(huidig.Ant.code);
@@ -406,7 +407,8 @@ function speel(vak, keuze) {
       }
       controleer(opties, true);
     } catch (err) {
-      $("micStatus").textContent = err.message + " Je kunt ook typen.";
+      $("micStatus").textContent = err.message + " Tot die tijd kun je typen.";
+      $("micStatus").classList.add("micfout");
     } finally {
       mic.classList.remove("luistert");
     }

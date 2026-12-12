@@ -107,6 +107,7 @@ export function luister(lang, maxMs = 10000, stilteMs = 1300) {
     let fout = null;
     let klaar = false;
     let gestart = false;
+    let geluid = false;   // kwam er ooit audio binnen?
     let pogingen = 0;
     let rec = null;
     let stilteTimer = null;
@@ -120,6 +121,11 @@ export function luister(lang, maxMs = 10000, stilteMs = 1300) {
       try { rec && rec.abort(); } catch {}
       if (actief && actief.rec === rec) actief = null;
       if (!resultaat.length && tussen) resultaat = [tussen];
+      if (!resultaat.length && !fout && !geluid && Date.now() - t0 < maxMs - 500) {
+        fout = new Error(isIOS
+          ? "De iPad geeft geen geluid door aan het spel. Zet Dicteren aan: Instellingen > Algemeen > Toetsenbord > Dicteren. Gebruik je Schermtijd? Zet dan ook Siri en Dicteren aan bij Schermtijd > Beperkingen > Toegestane apps."
+          : "Er komt geen geluid binnen. Controleer of de microfoon aan staat en de site hem mag gebruiken.");
+      }
       fout && !resultaat.length ? reject(fout) : resolve(resultaat);
     };
 
@@ -139,7 +145,9 @@ export function luister(lang, maxMs = 10000, stilteMs = 1300) {
       rec.interimResults = true;
       rec.maxAlternatives = 5;
       rec.onstart = () => { gestart = true; };
-      rec.onaudiostart = () => { gestart = true; };
+      rec.onaudiostart = () => { gestart = true; geluid = true; };
+      rec.onsoundstart = () => { geluid = true; };
+      rec.onspeechstart = () => { geluid = true; };
       rec.onresult = (e) => {
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const r = e.results[i];
