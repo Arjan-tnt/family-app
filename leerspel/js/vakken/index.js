@@ -3,6 +3,7 @@
 import frans from "./frans.js";
 import engels from "./engels.js";
 import geschiedenis from "./geschiedenis.js";
+import aardrijkskunde from "./aardrijkskunde.js";
 
 // Heeft een vak meerdere lijsten, dan komt er automatisch "Alle woorden" bij
 // (elk woord één keer).
@@ -18,4 +19,4 @@ function metAlles(vak) {
   return { ...vak, lijsten: [...vak.lijsten, { id: "alles", naam: "Alle woorden", woorden }] };
 }
 
-export const VAKKEN = [frans, engels, geschiedenis].map(metAlles);
+export const VAKKEN = [frans, engels, geschiedenis, aardrijkskunde].map(metAlles);
