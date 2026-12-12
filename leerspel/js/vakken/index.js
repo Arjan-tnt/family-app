@@ -1,6 +1,8 @@
 // Alle vakken. Een nieuw vak toevoegen: maak een bestand zoals frans.js
 // en zet het hieronder in de lijst.
 import frans from "./frans.js";
+import engels from "./engels.js";
+import geschiedenis from "./geschiedenis.js";
 
 // Heeft een vak meerdere lijsten, dan komt er automatisch "Alle woorden" bij
 // (elk woord één keer).
@@ -16,4 +18,4 @@ function metAlles(vak) {
   return { ...vak, lijsten: [...vak.lijsten, { id: "alles", naam: "Alle woorden", woorden }] };
 }
 
-export const VAKKEN = [frans].map(metAlles);
+export const VAKKEN = [frans, engels, geschiedenis].map(metAlles);

@@ -154,7 +154,12 @@ async function naarHome() {
       <span class="vak-naam">${vak.naam}</span>
       <span class="vak-doel"><span style="width:${pct}%"></span></span>
       <span class="zacht klein">${min} van ${DAGDOEL_PER_VAK} min vandaag${min >= DAGDOEL_PER_VAK ? " – gehaald!" : ""}</span>`;
-    b.onclick = () => toonSetup(vak);
+    if (!vak.lijsten.length) {
+      b.disabled = true;
+      b.classList.add("leeg");
+      b.querySelector(".vak-doel").remove();
+      b.lastElementChild.textContent = "Nog geen lesstof";
+    } else b.onclick = () => toonSetup(vak);
     vakkenEl.appendChild(b);
   }
 
