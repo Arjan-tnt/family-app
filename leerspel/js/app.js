@@ -1,7 +1,7 @@
 import { VAKKEN } from "./vakken/index.js";
 import * as store from "./store.js";
 import { beoordeel } from "./check.js";
-import { spreek, stopSpreken, luister, stopLuisteren, kanLuisteren } from "./speech.js";
+import { spreek, stopSpreken, luister, stopLuisteren, kanLuisteren, waaromNietLuisteren, isIOS } from "./speech.js";
 import { tekenTrend, trendTabel } from "./grafiek.js";
 import { BLOK_MINUTEN, PAUZE_MINUTEN, DAGDOEL_PER_VAK, INACTIEF_NA_SEC } from "./config.js";
 
@@ -182,7 +182,7 @@ function toonSetup(vak) {
   form.invoer.value = kanLuisteren ? pref.invoer : "typen";
   if (!kanLuisteren) {
     form.querySelector('input[value="spreken"]').disabled = true;
-    $("micInfo").textContent = "Spreken werkt niet in deze browser. Probeer Safari of Chrome. Typen kan altijd.";
+    $("micInfo").textContent = waaromNietLuisteren;
   } else {
     $("micInfo").textContent = "Bij spreken kun je ook altijd typen.";
   }
@@ -321,7 +321,11 @@ function speel(vak, keuze) {
     if (!spreken) $("typIn").focus({ preventScroll: true });
 
     await spreek(woord[V.key][0], V.code);
-    if (spreken && huidig?.woord === woord && !beantwoord) startLuisteren();
+    // Op iPad/iPhone mag de microfoon alleen starten na een tik.
+    if (spreken && huidig?.woord === woord && !beantwoord) {
+      if (isIOS) $("micStatus").textContent = "Tik op de microfoon en zeg je antwoord.";
+      else startLuisteren();
+    }
   }
 
   async function startLuisteren() {

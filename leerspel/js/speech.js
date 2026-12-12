@@ -46,7 +46,15 @@ export function stopSpreken() {
 }
 
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-export const kanLuisteren = !!Rec;
+const ua = navigator.userAgent;
+// iPad meldt zich soms als Mac; touch verraadt het.
+export const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+// Chrome, Firefox en Edge op iOS hebben wel de functie, maar die doet niets.
+const iosAndereBrowser = isIOS && /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+export const kanLuisteren = !!Rec && !iosAndereBrowser;
+export const waaromNietLuisteren = iosAndereBrowser
+  ? "Op iPad en iPhone werkt spreken alleen in Safari. Open de site in Safari, of typ je antwoord."
+  : "Spreken werkt niet in deze browser. Probeer Safari of Chrome. Typen kan altijd.";
 
 let actief = null;
 
@@ -54,7 +62,7 @@ let actief = null;
 export function luister(lang, maxMs = 8000) {
   stopLuisteren();
   return new Promise((resolve, reject) => {
-    if (!Rec) return reject(new Error("Spraakherkenning wordt niet ondersteund in deze browser."));
+    if (!kanLuisteren) return reject(new Error(waaromNietLuisteren));
     const rec = new Rec();
     actief = rec;
     rec.lang = lang;
@@ -63,26 +71,48 @@ export function luister(lang, maxMs = 8000) {
     rec.maxAlternatives = 5;
     let resultaat = [];
     let fout = null;
-    const timer = setTimeout(() => rec.stop(), maxMs);
+    let klaar = false;
+    let gestart = false;
+
+    const afronden = () => {
+      if (klaar) return;
+      klaar = true;
+      clearTimeout(stopTimer);
+      clearTimeout(startWacht);
+      clearTimeout(vangnet);
+      if (actief === rec) actief = null;
+      fout ? reject(fout) : resolve(resultaat);
+    };
+    // Begint de microfoon niet binnen 4 seconden, dan werkt het hier niet.
+    const startWacht = setTimeout(() => {
+      if (gestart) return;
+      fout = new Error("De microfoon start niet. Controleer of de site de microfoon mag gebruiken" +
+        (isIOS ? " en of Dicteren aan staat (Instellingen > Algemeen > Toetsenbord)." : "."));
+      try { rec.abort(); } catch {}
+      afronden();
+    }, 4000);
+    const stopTimer = setTimeout(() => { try { rec.stop(); } catch {} }, maxMs);
+    // Laatste vangnet: nooit langer dan maxMs + 3 s blijven hangen.
+    const vangnet = setTimeout(() => { try { rec.abort(); } catch {} afronden(); }, maxMs + 3000);
+
+    rec.onstart = () => { gestart = true; };
+    rec.onaudiostart = () => { gestart = true; };
     rec.onresult = (e) => {
       const r = e.results[e.results.length - 1];
       resultaat = Array.from(r).map((a) => a.transcript);
     };
     rec.onerror = (e) => {
       if (e.error === "not-allowed" || e.error === "service-not-allowed")
-        fout = new Error("Geen toegang tot de microfoon. Sta de microfoon toe in je browser.");
+        fout = new Error("Geen toegang tot de microfoon. Sta de microfoon toe voor deze site" +
+          (isIOS ? " en zet Dicteren aan (Instellingen > Algemeen > Toetsenbord)." : "."));
       else if (e.error !== "no-speech" && e.error !== "aborted") fout = new Error("Luisteren lukte niet (" + e.error + ").");
     };
-    rec.onend = () => {
-      clearTimeout(timer);
-      if (actief === rec) actief = null;
-      fout ? reject(fout) : resolve(resultaat);
-    };
+    rec.onend = afronden;
     try {
       rec.start();
     } catch (err) {
-      clearTimeout(timer);
-      reject(err);
+      fout = err;
+      afronden();
     }
   });
 }
