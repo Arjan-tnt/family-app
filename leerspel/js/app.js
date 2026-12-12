@@ -56,17 +56,53 @@ async function start() {
 
 function toonLogin() {
   toon("t-login");
-  $("loginForm").onsubmit = async (e) => {
-    e.preventDefault();
-    const f = new FormData(e.target);
+  let nieuw = false;
+  const form = $("loginForm");
+  const zetModus = () => {
+    $("naamVeld").hidden = !nieuw;
+    form.naam.required = nieuw;
+    form.pw.autocomplete = nieuw ? "new-password" : "current-password";
+    document.querySelector("#app h1").textContent = nieuw ? "Account maken" : "Inloggen";
+    $("loginUitleg").textContent = nieuw
+      ? "Maak een account. Je krijgt een mail om je e-mailadres te bevestigen."
+      : "Log in met je account (hetzelfde als in de gezinsapp).";
+    $("loginKnop").textContent = nieuw ? "Account maken" : "Inloggen";
+    $("wisselModus").textContent = nieuw ? "Heb je al een account? Log in" : "Nog geen account? Maak er een";
     $("loginFout").textContent = "";
+  };
+  $("wisselModus").onclick = () => { nieuw = !nieuw; zetModus(); };
+  zetModus();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(form);
+    $("loginFout").textContent = "";
+    $("loginMelding").textContent = "";
+    $("loginKnop").disabled = true;
     try {
-      await store.login(f.get("email").trim(), f.get("pw"));
-      naarHome();
+      if (nieuw) {
+        const direct = await store.registreer(f.get("naam").trim(), f.get("email").trim(), f.get("pw"));
+        if (direct) return naarHome();
+        $("loginMelding").textContent = "Gelukt! Open de mail die je kreeg en klik op de link. Daarna kun je hier inloggen.";
+        nieuw = false;
+        zetModus();
+      } else {
+        await store.login(f.get("email").trim(), f.get("pw"));
+        naarHome();
+      }
     } catch (err) {
-      $("loginFout").textContent = err.message;
+      $("loginFout").textContent = vertaalFout(err.message);
+    } finally {
+      $("loginKnop").disabled = false;
     }
   };
+}
+
+function vertaalFout(m) {
+  if (/already registered/i.test(m)) return "Dit e-mailadres heeft al een account. Log in.";
+  if (/email not confirmed/i.test(m)) return "Bevestig eerst je e-mailadres via de link in je mail.";
+  if (/password/i.test(m) && /6/.test(m)) return "Kies een wachtwoord van minstens 6 tekens.";
+  if (/rate limit/i.test(m)) return "Even te veel pogingen. Probeer het over een paar minuten opnieuw.";
+  return m;
 }
 
 // ---------------- Home ----------------

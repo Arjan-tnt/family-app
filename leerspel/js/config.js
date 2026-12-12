@@ -2,8 +2,9 @@
 // Dashboard -> Project Settings -> API). De anon key is publiek, dat is veilig.
 // Laat je ze leeg, dan werkt het spel in oefenmodus: speeltijd wordt dan
 // alleen op dit apparaat bewaard.
-export const SUPABASE_URL = "";
-export const SUPABASE_ANON_KEY = "";
+export const SUPABASE_URL = "https://xmmqggweclnoxqnlzcco.supabase.co";
+export const SUPABASE_ANON_KEY =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhtbXFnZ3dlY2xub3hxbmx6Y2NvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwNzE5MjksImV4cCI6MjExMjY0NzkyOX0.5eM7GncDY9FXnlVpcstL_G3wdLNNw13Mhrwk8JL4o9s";
 
 // Spelregels
 export const BLOK_MINUTEN = 20;   // zo lang spelen, dan pauze

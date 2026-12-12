@@ -24,12 +24,15 @@
   <template id="t-login">
     <section class="kaart smal">
       <h1>Inloggen</h1>
-      <p class="zacht">Log in met je account van de gezinsapp.</p>
+      <p class="zacht" id="loginUitleg">Log in met je account van de gezinsapp.</p>
       <form id="loginForm" class="stapel">
+        <label id="naamVeld" hidden>Je naam <input type="text" name="naam" autocomplete="given-name" /></label>
         <label>E-mail <input type="email" name="email" autocomplete="username" required /></label>
-        <label>Wachtwoord <input type="password" name="pw" autocomplete="current-password" required /></label>
-        <button class="knop groot" type="submit">Inloggen</button>
+        <label>Wachtwoord <input type="password" name="pw" autocomplete="current-password" minlength="6" required /></label>
+        <button class="knop groot" type="submit" id="loginKnop">Inloggen</button>
         <p class="fout" id="loginFout" role="alert"></p>
+        <p class="melding" id="loginMelding" role="status"></p>
+        <button class="link" type="button" id="wisselModus">Nog geen account? Maak er een</button>
       </form>
     </section>
   </template>

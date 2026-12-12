@@ -15,14 +15,14 @@ Eerste vak: Frans (woordjes, Nederlands → Frans en terug).
 Spreken werkt in Safari (iPhone/iPad/Mac) en Chrome. In Firefox kan alleen typen.
 De site moet via https draaien voor de microfoon.
 
-## Instellen
+## Supabase
 
-1. Voer de migratie uit in Supabase (zelfde project als de gezinsapp):
-   `supabase/migrations/0003_study_time.sql` (via `npx supabase db push` of de SQL-editor).
-2. Vul in `js/config.js` de `SUPABASE_URL` en `SUPABASE_ANON_KEY` in.
-   Leeg laten = oefenmodus, tijd wordt dan alleen op het apparaat bewaard.
-3. Kinderen loggen in met hun account van de gezinsapp. Ouders in hetzelfde gezin mogen
-   de speeltijd lezen (RLS-policy), handig voor een latere ouderweergave.
+- Gekoppeld aan het Supabase-project van de gezinsapp (gegevens in `js/config.js`).
+  Leeg laten = oefenmodus, tijd wordt dan alleen op het apparaat bewaard.
+- Speeltijd staat in de tabel `study_time` (migratie `supabase/migrations/0003_study_time.sql`).
+- Een kind maakt een account op het inlogscherm (of gebruikt het account van de gezinsapp)
+  en bevestigt het via de mail. Ouders in hetzelfde gezin mogen de speeltijd lezen.
+- De Supabase-bibliotheek staat in `js/lib/`, de site heeft dus geen CDN nodig.
 
 ## Lokaal draaien
 

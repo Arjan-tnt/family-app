@@ -18,10 +18,21 @@ export function vandaag(d = new Date()) {
   return z.toISOString().slice(0, 10);
 }
 
+function laadScript(src) {
+  return new Promise((ok, fout) => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = ok;
+    s.onerror = () => fout(new Error("Kon " + src + " niet laden"));
+    document.head.appendChild(s);
+  });
+}
+
 // ---------- Inloggen ----------
 export async function init() {
   if (!online) return null;
-  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+  await laadScript("js/lib/supabase-2.120.0.js");
+  const { createClient } = window.supabase;
   sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: true, storageKey: "leerspel-auth" },
   });
@@ -37,6 +48,17 @@ export async function login(email, wachtwoord) {
   return gebruiker;
 }
 
+export async function registreer(naam, email, wachtwoord) {
+  const { data, error } = await sb.auth.signUp({
+    email,
+    password: wachtwoord,
+    options: { data: { display_name: naam }, emailRedirectTo: location.origin + location.pathname },
+  });
+  if (error) throw new Error(error.message);
+  gebruiker = data.session?.user ?? null;
+  return !!data.session; // false = eerst e-mail bevestigen
+}
+
 export async function logout() {
   await flush();
   if (sb) await sb.auth.signOut();
@@ -50,7 +72,7 @@ export function ingelogd() {
 export async function naam() {
   if (!online) return LS.get("naam", "");
   const { data } = await sb.from("profiles").select("display_name").eq("id", gebruiker.id).maybeSingle();
-  return data?.display_name || gebruiker.email.split("@")[0];
+  return data?.display_name || gebruiker.user_metadata?.display_name || gebruiker.email.split("@")[0];
 }
 
 // ---------- Speeltijd ----------
