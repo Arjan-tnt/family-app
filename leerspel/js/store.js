@@ -96,23 +96,30 @@ export function telSeconden(vak, sec = 1) {
   LS.set("buffer", buffer);
 }
 
-let bezig = false;
-export async function flush() {
-  if (!online || !gebruiker || bezig || !buffer.length) return;
-  bezig = true;
-  try {
-    while (buffer.length) {
-      const b = buffer[0];
-      const { error } = await sb.rpc("add_study_time", { p_day: b.dag, p_subject: b.vak, p_seconds: b.sec });
-      if (error) throw error;
-      buffer.shift();
-      LS.set("buffer", buffer);
+let bezig = null;
+export function flush() {
+  if (!online || !gebruiker || !buffer.length) return Promise.resolve();
+  if (bezig) return bezig; // wie tegelijk vraagt, wacht op dezelfde ronde
+  bezig = (async () => {
+    try {
+      while (buffer.length) {
+        // eerst uit de buffer halen, zodat seconden die nu bijkomen niet verloren gaan
+        const b = buffer.shift();
+        LS.set("buffer", buffer);
+        const { error } = await sb.rpc("add_study_time", { p_day: b.dag, p_subject: b.vak, p_seconds: b.sec });
+        if (error) {
+          buffer.unshift(b);
+          LS.set("buffer", buffer);
+          throw error;
+        }
+      }
+    } catch (e) {
+      console.warn("Speeltijd nog niet verstuurd, later opnieuw.", e);
+    } finally {
+      bezig = null;
     }
-  } catch (e) {
-    console.warn("Speeltijd nog niet verstuurd, later opnieuw.", e);
-  } finally {
-    bezig = false;
-  }
+  })();
+  return bezig;
 }
 setInterval(flush, 30000);
 addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush());

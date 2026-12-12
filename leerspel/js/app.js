@@ -303,38 +303,49 @@ function speel(vak, keuze) {
   let vorige = null;
   let beantwoord = false;
   let laatsteActie = Date.now();
+  // Seconden Frans (dit vak) vandaag. De pauzetimer volgt hieruit:
+  // elke 20 minuten van dit vak vandaag is een ronde, daarna pauze.
   let vakVandaag = 0;
+  let dag = store.vandaag();
+  let geladen = false;
+  let voorLaden = 0; // seconden geteld voordat de stand binnen was
 
-  store.speeltijd(1).then((d) => { vakVandaag = d[0].perVak[vak.id] || 0; toonDoel(); });
+  const toonBlok = () => { $("blokTijd").textContent = geladen ? mmss(BLOK - (vakVandaag % BLOK)) : "…"; };
+  toonBlok();
+  store.speeltijd(1).then((d) => {
+    vakVandaag = (d[d.length - 1].perVak[vak.id] || 0);
+    geladen = true;
+    voorLaden = 0;
+    toonBlok();
+    toonDoel();
+  }).catch(() => { geladen = true; vakVandaag += voorLaden; toonBlok(); });
 
   // --- timer: telt alleen als het scherm zichtbaar is en er recent iets gebeurde
   let tikTeller = 0;
   const tik = setInterval(() => { try {
-    if (++tikTeller % 10 === 0) log("tik", { zichtbaar: document.visibilityState, stil: Math.round((Date.now() - laatsteActie) / 1000) });
+    if (++tikTeller % 10 === 0) log("tik", { zichtbaar: document.visibilityState, stil: Math.round((Date.now() - laatsteActie) / 1000), vakVandaag });
     if (document.visibilityState !== "visible") return;
     if (Date.now() - laatsteActie > INACTIEF_NA_SEC * 1000) {
       $("micStatus").textContent = "Ben je er nog? De tijd staat stil tot je verder speelt.";
       return;
     }
-    const t = store.timerStatus();
-    t.gespeeld = (t.gespeeld || 0) + 1;
+    if (store.vandaag() !== dag) { dag = store.vandaag(); vakVandaag = 0; } // na middernacht
     store.telSeconden(vak.id, 1);
+    if (!geladen) { voorLaden++; return; } // speeltijd() telt deze seconden al mee
     vakVandaag++;
-    if (t.gespeeld >= BLOK) {
+    if (vakVandaag % BLOK === 0) {
       // elke ronde het volgende nummer
       const liedje = store.voorkeur("liedje", -1) + 1;
       store.bewaarVoorkeur("liedje", liedje);
-      store.bewaarTimer({ gespeeld: 0, pauzeTot: Date.now() + PAUZE, liedje });
+      store.bewaarTimer({ pauzeTot: Date.now() + PAUZE, liedje });
       store.flush();
       spreek("Goed gewerkt! Tijd voor vijf minuten pauze.", "nl-NL");
       toonPauze();
       return;
     }
-    store.bewaarTimer(t);
-    $("blokTijd").textContent = mmss(BLOK - t.gespeeld);
+    toonBlok();
     toonDoel();
   } catch (err) { log("fout in timer", err.message); } }, 1000);
-  $("blokTijd").textContent = mmss(BLOK - (store.timerStatus().gespeeld || 0));
 
   schermOpruimen = () => {
     clearInterval(tik);
