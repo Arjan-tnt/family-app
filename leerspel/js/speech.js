@@ -58,7 +58,7 @@ export const kanSpreken = !!window.speechSynthesis;
 export function spreek(tekst, lang, rate = 0.9) {
   return new Promise((resolve) => {
     if (!kanSpreken || !tekst) return resolve();
-    speechSynthesis.cancel();
+    if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(tekst);
     u.lang = lang;
     u.rate = rate;
@@ -74,8 +74,13 @@ export function spreek(tekst, lang, rate = 0.9) {
   });
 }
 
+/** Stop voorlezen, alleen als er echt iets wordt voorgelezen. Geeft true als er gestopt is. */
 export function stopSpreken() {
-  if (kanSpreken) speechSynthesis.cancel();
+  if (kanSpreken && (speechSynthesis.speaking || speechSynthesis.pending)) {
+    speechSynthesis.cancel();
+    return true;
+  }
+  return false;
 }
 
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -122,6 +127,7 @@ export function luister(lang, maxMs = 10000) {
     let rec = null;
     let stilteTimer = null;
     let stopTimer = null;
+    let afgebroken = false; // Safari brak af ("aborted")
 
     const afronden = (reden) => {
       if (klaar) return;
@@ -182,6 +188,7 @@ export function luister(lang, maxMs = 10000) {
       };
       rec.onerror = (e) => {
         log("onerror", e.error);
+        if (e.error === "aborted") afgebroken = true;
         if (e.error === "not-allowed" || e.error === "service-not-allowed") {
           fout = new Error("Geen toegang tot de microfoon. Sta de microfoon toe voor deze site" +
             (isIOS ? " en zet Dicteren aan (Instellingen > Algemeen > Toetsenbord)." : "."));
@@ -194,13 +201,21 @@ export function luister(lang, maxMs = 10000) {
         log("onend");
         if (klaar) return;
         if (resultaat.length || tussen || fout) return afronden("onend");
-        if (Date.now() - t0 < maxMs - 800 && pogingen < 6) {
+        // Safari brak af: één keer opnieuw proberen, met wat rust ertussen.
+        // Anders (te vroeg gestopt zonder iets): opnieuw zolang er tijd is.
+        const max = afgebroken ? 1 : 4;
+        if (Date.now() - t0 < maxMs - 1500 && pogingen < max) {
           pogingen++;
-          setTimeout(() => { if (!klaar) { try { begin(); } catch (err) { fout = err; afronden("herstart mislukt"); } } }, 150);
-        } else afronden("onend leeg");
+          const wacht = afgebroken ? 600 : 250;
+          afgebroken = false;
+          setTimeout(() => { if (!klaar) { try { begin(); } catch (err) { fout = err; afronden("herstart mislukt"); } } }, wacht);
+        } else {
+          if (geluid) fout = fout || new Error("Safari stopte de microfoon voordat ik je hoorde. Tik nog een keer op de microfoon en begin meteen te praten.");
+          afronden("onend leeg");
+        }
       };
       rec.start();
-      log("start()", lang);
+      log("start()", lang, { spreekt: kanSpreken && speechSynthesis.speaking, pending: kanSpreken && speechSynthesis.pending });
     }
 
     try { begin(); } catch (err) { fout = err; afronden("start fout"); }

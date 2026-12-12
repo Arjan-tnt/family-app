@@ -404,9 +404,12 @@ function speel(vak, keuze) {
 
   async function startLuisteren() {
     if (beantwoord) return;
-    actie();
-    stopSpreken();
     const mic = $("mic");
+    if (mic.classList.contains("luistert")) return; // al aan het luisteren
+    actie();
+    // Werd er nog voorgelezen? Eerst stoppen en even wachten, anders breekt Safari de microfoon af.
+    if (stopSpreken()) await new Promise((r) => setTimeout(r, 350));
+    if (beantwoord) return;
     mic.classList.add("luistert");
     $("micStatus").classList.remove("micfout");
     $("micStatus").textContent = `Zeg het in het ${huidig.Ant.naam}...`;
