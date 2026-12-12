@@ -1,7 +1,7 @@
 import { VAKKEN } from "./vakken/index.js";
 import * as store from "./store.js";
 import { beoordeel } from "./check.js";
-import { spreek, stopSpreken, luister, stopLuisteren, kanLuisteren, waaromNietLuisteren, isIOS, stemmenVoor, zetStem, opStemmen } from "./speech.js";
+import { spreek, stopSpreken, luister, stopLuisteren, kanLuisteren, waaromNietLuisteren, isIOS, stemmenVoor, zetStem, opStemmen, debug, log } from "./speech.js";
 import { tekenTrend, trendTabel } from "./grafiek.js";
 import { BLOK_MINUTEN, PAUZE_MINUTEN, DAGDOEL_PER_VAK, INACTIEF_NA_SEC, PAUZE_MUZIEK } from "./config.js";
 
@@ -42,6 +42,16 @@ function laadStemKeuzes() {
 
 async function start() {
   laadStemKeuzes();
+  if (debug) {
+    const d = document.createElement("pre");
+    d.id = "debuglog";
+    d.className = "debuglog";
+    document.body.appendChild(d);
+    addEventListener("error", (e) => log("JS-fout", e.message));
+    addEventListener("unhandledrejection", (e) => log("promise-fout", String(e.reason?.message || e.reason)));
+    document.addEventListener("visibilitychange", () => log("zichtbaar", document.visibilityState));
+    log("debug aan", navigator.userAgent);
+  }
   $("naarHome").onclick = () => naarHome();
   $("uitloggen").onclick = async () => {
     await store.logout();
@@ -298,7 +308,9 @@ function speel(vak, keuze) {
   store.speeltijd(1).then((d) => { vakVandaag = d[0].perVak[vak.id] || 0; toonDoel(); });
 
   // --- timer: telt alleen als het scherm zichtbaar is en er recent iets gebeurde
-  const tik = setInterval(() => {
+  let tikTeller = 0;
+  const tik = setInterval(() => { try {
+    if (++tikTeller % 10 === 0) log("tik", { zichtbaar: document.visibilityState, stil: Math.round((Date.now() - laatsteActie) / 1000) });
     if (document.visibilityState !== "visible") return;
     if (Date.now() - laatsteActie > INACTIEF_NA_SEC * 1000) {
       $("micStatus").textContent = "Ben je er nog? De tijd staat stil tot je verder speelt.";
@@ -321,7 +333,7 @@ function speel(vak, keuze) {
     store.bewaarTimer(t);
     $("blokTijd").textContent = mmss(BLOK - t.gespeeld);
     toonDoel();
-  }, 1000);
+  } catch (err) { log("fout in timer", err.message); } }, 1000);
   $("blokTijd").textContent = mmss(BLOK - (store.timerStatus().gespeeld || 0));
 
   schermOpruimen = () => {
@@ -400,6 +412,7 @@ function speel(vak, keuze) {
     $("micStatus").textContent = `Zeg het in het ${huidig.Ant.naam}...`;
     try {
       const opties = await luister(huidig.Ant.code);
+      log("opties", opties);
       if (beantwoord || !document.contains(mic)) return;
       if (!opties.length) {
         $("micStatus").textContent = "Ik hoorde niks. Tik op de microfoon en probeer opnieuw, of typ.";
@@ -407,6 +420,7 @@ function speel(vak, keuze) {
       }
       controleer(opties, true);
     } catch (err) {
+      log("luisterfout", err.message);
       $("micStatus").textContent = err.message + " Tot die tijd kun je typen.";
       $("micStatus").classList.add("micfout");
     } finally {
@@ -416,6 +430,7 @@ function speel(vak, keuze) {
 
   async function controleer(poging, gesproken) {
     if (beantwoord) return;
+    log("controleer", poging);
     beantwoord = true;
     actie();
     stopLuisteren();

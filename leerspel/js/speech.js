@@ -91,35 +91,46 @@ export const waaromNietLuisteren = iosAndereBrowser
 
 let actief = null;
 
+// Foutzoeken: open de site met ?debug om dit logboek op het scherm te zien.
+export const debug = /[?&]debug/.test(location.search);
+export function log(...m) {
+  if (!debug) return;
+  const el = document.getElementById("debuglog");
+  const t = new Date().toLocaleTimeString("nl-NL");
+  const regel = t + " " + m.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ");
+  console.log(regel);
+  if (el) { el.textContent = (regel + "\n" + el.textContent).slice(0, 4000); }
+}
+
 /**
  * Luister naar één antwoord. Geeft een lijst met mogelijke zinnen terug (kan leeg zijn).
- * Safari op iPad/iPhone stopt de herkenning vaak al na een tel stilte. Daarom
- * luisteren we doorlopend, stoppen we zelf na een korte stilte nadat er iets
- * gezegd is, en starten we opnieuw als de browser te vroeg stopt.
+ * Safari op iPad/iPhone stopt soms al na een tel stilte; dan starten we opnieuw.
+ * Er zijn altijd harde tijdslimieten, zodat het spel nooit blijft hangen.
  */
-export function luister(lang, maxMs = 10000, stilteMs = 1300) {
+export function luister(lang, maxMs = 10000) {
   stopLuisteren();
   return new Promise((resolve, reject) => {
     if (!kanLuisteren) return reject(new Error(waaromNietLuisteren));
     const t0 = Date.now();
-    let resultaat = [];   // definitieve alternatieven
-    let tussen = "";      // voorlopige tekst
+    let resultaat = [];
+    let tussen = "";
     let fout = null;
     let klaar = false;
     let gestart = false;
-    let geluid = false;   // kwam er ooit audio binnen?
+    let geluid = false;
     let pogingen = 0;
     let rec = null;
     let stilteTimer = null;
+    let stopTimer = null;
 
-    const afronden = () => {
+    const afronden = (reden) => {
       if (klaar) return;
       klaar = true;
-      clearTimeout(stilteTimer);
-      clearTimeout(startWacht);
-      clearTimeout(maxTimer);
-      try { rec && rec.abort(); } catch {}
-      if (actief && actief.rec === rec) actief = null;
+      log("afronden", reden || "", { resultaat, tussen, geluid, fout: fout?.message });
+      [stilteTimer, stopTimer, startWacht, maxTimer, noodrem].forEach(clearTimeout);
+      const r = rec;
+      if (actief && actief.rec === r) actief = null;
+      setTimeout(() => { try { r && r.abort(); } catch {} }, 0);
       if (!resultaat.length && tussen) resultaat = [tussen];
       if (!resultaat.length && !fout && !geluid && Date.now() - t0 < maxMs - 500) {
         fout = new Error(isIOS
@@ -129,62 +140,70 @@ export function luister(lang, maxMs = 10000, stilteMs = 1300) {
       fout && !resultaat.length ? reject(fout) : resolve(resultaat);
     };
 
+    // Netjes stoppen (dan levert de browser nog het eindresultaat), met vangnet.
+    const zachtStoppen = (reden) => {
+      if (klaar) return;
+      log("stop()", reden);
+      try { rec && rec.stop(); } catch {}
+      clearTimeout(stopTimer);
+      stopTimer = setTimeout(() => afronden(reden + " (geen onend)"), 1500);
+    };
+
     const startWacht = setTimeout(() => {
       if (gestart || klaar) return;
       fout = new Error("De microfoon start niet. Controleer of de site de microfoon mag gebruiken" +
         (isIOS ? " en of Dicteren aan staat (Instellingen > Algemeen > Toetsenbord)." : "."));
-      afronden();
+      afronden("start niet");
     }, 4000);
-    const maxTimer = setTimeout(afronden, maxMs);
+    const maxTimer = setTimeout(() => zachtStoppen("max tijd"), maxMs);
+    const noodrem = setTimeout(() => afronden("noodrem"), maxMs + 3000);
 
     function begin() {
       rec = new Rec();
       actief = { rec, afronden };
       rec.lang = lang;
-      rec.continuous = true;
+      rec.continuous = false;
       rec.interimResults = true;
       rec.maxAlternatives = 5;
-      rec.onstart = () => { gestart = true; };
-      rec.onaudiostart = () => { gestart = true; geluid = true; };
+      rec.onstart = () => { gestart = true; log("onstart", pogingen); };
+      rec.onaudiostart = () => { gestart = true; geluid = true; log("onaudiostart"); };
       rec.onsoundstart = () => { geluid = true; };
-      rec.onspeechstart = () => { geluid = true; };
+      rec.onspeechstart = () => { geluid = true; log("onspeechstart"); };
       rec.onresult = (e) => {
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const r = e.results[i];
-          if (r.isFinal) {
-            resultaat = Array.from(r).map((x) => x.transcript.trim()).filter(Boolean);
-            if (resultaat.length) return afronden();
-          } else {
-            tussen = r[0].transcript.trim();
-          }
+          const alt = Array.from(r).map((x) => (x.transcript || "").trim()).filter(Boolean);
+          log("onresult", r.isFinal ? "final" : "tussen", alt);
+          if (r.isFinal && alt.length) { resultaat = alt; return afronden("final"); }
+          if (alt.length) tussen = alt[0];
         }
-        // iets gehoord maar nog niet definitief: stop na korte stilte
         clearTimeout(stilteTimer);
-        stilteTimer = setTimeout(afronden, stilteMs);
+        stilteTimer = setTimeout(() => zachtStoppen("stilte"), 1200);
       };
       rec.onerror = (e) => {
+        log("onerror", e.error);
         if (e.error === "not-allowed" || e.error === "service-not-allowed") {
           fout = new Error("Geen toegang tot de microfoon. Sta de microfoon toe voor deze site" +
             (isIOS ? " en zet Dicteren aan (Instellingen > Algemeen > Toetsenbord)." : "."));
-          afronden();
+          afronden("geen toegang");
         } else if (e.error !== "no-speech" && e.error !== "aborted") {
           fout = new Error("Luisteren lukte niet (" + e.error + ").");
         }
       };
       rec.onend = () => {
+        log("onend");
         if (klaar) return;
-        if (resultaat.length || tussen || fout) return afronden();
-        // Te vroeg gestopt zonder iets te horen: opnieuw beginnen zolang er tijd is.
+        if (resultaat.length || tussen || fout) return afronden("onend");
         if (Date.now() - t0 < maxMs - 800 && pogingen < 6) {
           pogingen++;
-          setTimeout(() => { if (!klaar) { try { begin(); } catch (err) { fout = err; afronden(); } } }, 150);
-        } else afronden();
+          setTimeout(() => { if (!klaar) { try { begin(); } catch (err) { fout = err; afronden("herstart mislukt"); } } }, 150);
+        } else afronden("onend leeg");
       };
       rec.start();
+      log("start()", lang);
     }
 
-    // Direct starten: Safari wil dat de microfoon start binnen de tik.
-    try { begin(); } catch (err) { fout = err; afronden(); }
+    try { begin(); } catch (err) { fout = err; afronden("start fout"); }
   });
 }
 
