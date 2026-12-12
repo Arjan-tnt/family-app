@@ -1,0 +1,392 @@
+import { VAKKEN } from "./vakken/index.js";
+import * as store from "./store.js";
+import { beoordeel } from "./check.js";
+import { spreek, stopSpreken, luister, stopLuisteren, kanLuisteren } from "./speech.js";
+import { tekenTrend, trendTabel } from "./grafiek.js";
+import { BLOK_MINUTEN, PAUZE_MINUTEN, DAGDOEL_PER_VAK, INACTIEF_NA_SEC } from "./config.js";
+
+const app = document.getElementById("app");
+const $ = (id) => document.getElementById(id);
+const BLOK = BLOK_MINUTEN * 60;
+const PAUZE = PAUZE_MINUTEN * 60 * 1000;
+const ACCENTEN = { fr: ["é", "è", "ê", "à", "â", "ç", "ë", "î", "ï", "ô", "û", "ù", "œ"] };
+
+let schermOpruimen = () => {};
+
+function toon(tplId) {
+  schermOpruimen();
+  schermOpruimen = () => {};
+  stopSpreken();
+  stopLuisteren();
+  app.replaceChildren($(tplId).content.cloneNode(true));
+  window.scrollTo(0, 0);
+}
+
+function mmss(sec) {
+  sec = Math.max(0, Math.ceil(sec));
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ---------------- Start ----------------
+async function start() {
+  $("naarHome").onclick = () => naarHome();
+  $("uitloggen").onclick = async () => {
+    await store.logout();
+    $("uitloggen").hidden = true;
+    $("kopNaam").textContent = "";
+    toonLogin();
+  };
+  try {
+    await store.init();
+  } catch (e) {
+    app.innerHTML = `<p class="fout">Kon geen verbinding maken. Controleer je internet en herlaad de pagina.</p>`;
+    return;
+  }
+  if (!store.ingelogd()) return toonLogin();
+  naarHome();
+}
+
+function toonLogin() {
+  toon("t-login");
+  $("loginForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    $("loginFout").textContent = "";
+    try {
+      await store.login(f.get("email").trim(), f.get("pw"));
+      naarHome();
+    } catch (err) {
+      $("loginFout").textContent = err.message;
+    }
+  };
+}
+
+// ---------------- Home ----------------
+async function naarHome() {
+  if (!store.ingelogd()) return toonLogin();
+  if (inPauze()) return toonPauze();
+  toon("t-home");
+  const scherm = app.firstElementChild;
+  const nogHier = () => app.contains(scherm);
+
+  const naam = await store.naam();
+  if (!nogHier()) return;
+  $("groet").textContent = naam ? `Hoi ${naam}!` : "Hoi!";
+  $("kopNaam").textContent = naam || "";
+  $("uitloggen").hidden = !store.online;
+  $("modusInfo").textContent = store.online
+    ? `Kies een vak. Speel ${DAGDOEL_PER_VAK} minuten per vak, daarna ${PAUZE_MINUTEN} minuten pauze.`
+    : "Oefenmodus: je speeltijd wordt alleen op dit apparaat bewaard.";
+
+  const data = await store.speeltijd(14);
+  if (!nogHier()) return;
+  const vandaag = data[data.length - 1];
+
+  const vakkenEl = $("vakken");
+  vakkenEl.innerHTML = "";
+  for (const vak of VAKKEN) {
+    const min = Math.floor((vandaag.perVak[vak.id] || 0) / 60);
+    const pct = Math.min(100, (min / DAGDOEL_PER_VAK) * 100);
+    const b = document.createElement("button");
+    b.className = "vak";
+    b.style.setProperty("--vak", vak.kleur);
+    b.innerHTML = `
+      <span class="vak-icoon">${vak.icoon}</span>
+      <span class="vak-naam">${vak.naam}</span>
+      <span class="vak-doel"><span style="width:${pct}%"></span></span>
+      <span class="zacht klein">${min} van ${DAGDOEL_PER_VAK} min vandaag${min >= DAGDOEL_PER_VAK ? " – gehaald!" : ""}</span>`;
+    b.onclick = () => toonSetup(vak);
+    vakkenEl.appendChild(b);
+  }
+
+  const vakNamen = Object.fromEntries(VAKKEN.map((v) => [v.id, v.naam]));
+  const teken = () => nogHier() && tekenTrend($("grafiek"), data, DAGDOEL_PER_VAK, vakNamen);
+  teken();
+  $("trendTabel").innerHTML = trendTabel(data);
+  const week = data.slice(-7).reduce((a, d) => a + d.totaal, 0);
+  $("trendTotaal").textContent = `${Math.round(week / 60)} min deze week`;
+
+  let rt;
+  const opResize = () => { clearTimeout(rt); rt = setTimeout(teken, 150); };
+  addEventListener("resize", opResize);
+  schermOpruimen = () => { clearTimeout(rt); removeEventListener("resize", opResize); };
+}
+
+// ---------------- Setup ----------------
+function toonSetup(vak) {
+  if (inPauze()) return toonPauze();
+  toon("t-setup");
+  $("setupTitel").textContent = vak.naam;
+  const [a, b] = vak.talen;
+  const pref = store.voorkeur(vak.id, { lijst: vak.lijsten[0].id, richting: "ab", invoer: kanLuisteren ? "spreken" : "typen" });
+
+  $("lijstKeuze").innerHTML = vak.lijsten
+    .map((l) => `<label class="keuze"><input type="radio" name="lijst" value="${l.id}" ${l.id === pref.lijst ? "checked" : ""}/> <span>${l.naam} <small>(${l.woorden.length})</small></span></label>`)
+    .join("");
+  if (!vak.lijsten.some((l) => l.id === pref.lijst)) $("lijstKeuze").querySelector("input").checked = true;
+
+  const richtingen = [
+    ["ab", `${a.naam} → ${b.naam}`],
+    ["ba", `${b.naam} → ${a.naam}`],
+    ["mix", "Door elkaar"],
+  ];
+  $("richtingKeuze").innerHTML = richtingen
+    .map(([v, t]) => `<label class="keuze"><input type="radio" name="richting" value="${v}" ${v === pref.richting ? "checked" : ""}/> <span>${t}</span></label>`)
+    .join("");
+
+  const form = $("setupForm");
+  form.invoer.value = kanLuisteren ? pref.invoer : "typen";
+  if (!kanLuisteren) {
+    form.querySelector('input[value="spreken"]').disabled = true;
+    $("micInfo").textContent = "Spreken werkt niet in deze browser. Probeer Safari of Chrome. Typen kan altijd.";
+  } else {
+    $("micInfo").textContent = "Bij spreken kun je ook altijd typen.";
+  }
+
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const keuze = { lijst: form.lijst.value, richting: form.richting.value, invoer: form.invoer.value };
+    store.bewaarVoorkeur(vak.id, keuze);
+    speel(vak, keuze);
+  };
+}
+
+// ---------------- Blok/pauze ----------------
+function inPauze() {
+  return store.timerStatus().pauzeTot > Date.now();
+}
+
+function toonPauze() {
+  toon("t-pauze");
+  const tik = () => {
+    const rest = (store.timerStatus().pauzeTot - Date.now()) / 1000;
+    if (rest <= 0) {
+      clearInterval(iv);
+      spreek("De pauze is voorbij. Je kunt weer verder!", "nl-NL");
+      naarHome();
+      return;
+    }
+    $("aftellen").textContent = mmss(rest);
+  };
+  const iv = setInterval(tik, 500);
+  tik();
+  schermOpruimen = () => clearInterval(iv);
+}
+
+// ---------------- Spelen ----------------
+function speel(vak, keuze) {
+  if (inPauze()) return toonPauze();
+  toon("t-spel");
+
+  const lijst = vak.lijsten.find((l) => l.id === keuze.lijst) || vak.lijsten[0];
+  const [A, B] = vak.talen;
+  const scores = store.scores(vak.id, lijst.id);
+  const sleutel = (w) => w[A.key][0];
+  let punten = 0;
+  let reeks = 0;
+  let huidig = null;
+  let wachtrij = [];
+  let terugKomen = []; // [{woord, over}]
+  let vorige = null;
+  let beantwoord = false;
+  let laatsteActie = Date.now();
+  let vakVandaag = 0;
+
+  store.speeltijd(1).then((d) => { vakVandaag = d[0].perVak[vak.id] || 0; toonDoel(); });
+
+  // --- timer: telt alleen als het scherm zichtbaar is en er recent iets gebeurde
+  const tik = setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    if (Date.now() - laatsteActie > INACTIEF_NA_SEC * 1000) {
+      $("micStatus").textContent = "Ben je er nog? De tijd staat stil tot je verder speelt.";
+      return;
+    }
+    const t = store.timerStatus();
+    t.gespeeld = (t.gespeeld || 0) + 1;
+    store.telSeconden(vak.id, 1);
+    vakVandaag++;
+    if (t.gespeeld >= BLOK) {
+      store.bewaarTimer({ gespeeld: 0, pauzeTot: Date.now() + PAUZE });
+      store.flush();
+      spreek("Goed gewerkt! Tijd voor vijf minuten pauze.", "nl-NL");
+      toonPauze();
+      return;
+    }
+    store.bewaarTimer(t);
+    $("blokTijd").textContent = mmss(BLOK - t.gespeeld);
+    toonDoel();
+  }, 1000);
+  $("blokTijd").textContent = mmss(BLOK - (store.timerStatus().gespeeld || 0));
+
+  schermOpruimen = () => {
+    clearInterval(tik);
+    store.flush();
+  };
+
+  function actie() { laatsteActie = Date.now(); }
+
+  function toonDoel() {
+    const min = Math.floor(vakVandaag / 60);
+    $("doelVulling").style.width = Math.min(100, (vakVandaag / (DAGDOEL_PER_VAK * 60)) * 100) + "%";
+    $("doelTekst").textContent = min >= DAGDOEL_PER_VAK
+      ? `Dagdoel ${vak.naam} gehaald!`
+      : `${vak.naam} vandaag: ${min} van ${DAGDOEL_PER_VAK} minuten`;
+  }
+
+  // --- woord kiezen: zwakke woorden (lage doos) vaker
+  function kiesWoord() {
+    terugKomen.forEach((t) => t.over--);
+    const klaar = terugKomen.findIndex((t) => t.over <= 0);
+    if (klaar >= 0) return terugKomen.splice(klaar, 1)[0].woord;
+    if (!wachtrij.length) {
+      const pool = [];
+      for (const w of lijst.woorden) {
+        const doos = scores[sleutel(w)]?.doos ?? 0;
+        const gewicht = Math.max(1, 4 - doos);
+        for (let i = 0; i < gewicht; i++) pool.push(w);
+      }
+      wachtrij = shuffle(pool);
+    }
+    let w = wachtrij.pop();
+    if (w === vorige && wachtrij.length) w = wachtrij.pop();
+    return w;
+  }
+
+  async function volgende() {
+    actie();
+    beantwoord = false;
+    const woord = kiesWoord();
+    vorige = woord;
+    const richting = keuze.richting === "mix" ? (Math.random() < 0.5 ? "ab" : "ba") : keuze.richting;
+    const [V, Ant] = richting === "ab" ? [A, B] : [B, A];
+    huidig = { woord, V, Ant };
+
+    $("vraagTaal").textContent = `${V.naam} → ${Ant.naam}`;
+    $("vraag").textContent = woord[V.key].join(" / ");
+    $("uitslag").hidden = true;
+    $("antwoordZone").hidden = false;
+    $("typIn").value = "";
+    $("typIn").lang = Ant.code;
+    $("micStatus").textContent = "";
+
+    const acc = ACCENTEN[Ant.key] || [];
+    $("accenten").innerHTML = acc.map((c) => `<button type="button" class="acc">${c}</button>`).join("");
+
+    const spreken = keuze.invoer === "spreken" && kanLuisteren;
+    $("mic").hidden = !spreken;
+    if (!spreken) $("typIn").focus({ preventScroll: true });
+
+    await spreek(woord[V.key][0], V.code);
+    if (spreken && huidig?.woord === woord && !beantwoord) startLuisteren();
+  }
+
+  async function startLuisteren() {
+    if (beantwoord) return;
+    actie();
+    stopSpreken();
+    const mic = $("mic");
+    mic.classList.add("luistert");
+    $("micStatus").textContent = `Zeg het in het ${huidig.Ant.naam}...`;
+    try {
+      const opties = await luister(huidig.Ant.code);
+      if (beantwoord) return;
+      if (!opties.length) {
+        $("micStatus").textContent = "Ik hoorde niks. Tik op de microfoon en probeer opnieuw, of typ.";
+        return;
+      }
+      controleer(opties, true);
+    } catch (err) {
+      $("micStatus").textContent = err.message + " Je kunt ook typen.";
+    } finally {
+      mic.classList.remove("luistert");
+    }
+  }
+
+  async function controleer(poging, gesproken) {
+    if (beantwoord) return;
+    beantwoord = true;
+    actie();
+    stopLuisteren();
+    const { woord, V, Ant } = huidig;
+    const antwoorden = woord[Ant.key];
+    const r = poging === null
+      ? { goed: false, soort: "fout", tip: "" }
+      : beoordeel(poging, antwoorden, vak.lidwoorden?.[Ant.key], gesproken);
+
+    const k = sleutel(woord);
+    const s = scores[k] || { doos: 0, goed: 0, fout: 0 };
+    if (r.goed) {
+      s.goed++;
+      s.doos = Math.min(4, s.doos + 1);
+      reeks++;
+      punten += 10 + Math.min(reeks, 10);
+    } else {
+      s.fout++;
+      s.doos = 0;
+      reeks = 0;
+      terugKomen.push({ woord, over: 3 });
+    }
+    scores[k] = s;
+    store.bewaarScores(vak.id, lijst.id, scores);
+
+    $("punten").textContent = punten;
+    $("reeks").textContent = reeks;
+    $("antwoordZone").hidden = true;
+    $("uitslag").hidden = false;
+    $("uitslag").className = "uitslag " + (r.goed ? "is-goed" : "is-fout");
+    const lof = ["Goed zo!", "Top!", "Super!", "Klopt!", "Knap!"];
+    $("oordeel").textContent = r.goed
+      ? (reeks >= 5 ? `${reeks} op rij!` : lof[Math.floor(Math.random() * lof.length)])
+      : poging === null ? "Geeft niks, onthoud deze:" : r.soort === "bijna" ? "Bijna!" : "Helaas, het is:";
+    $("goedAntwoord").textContent = antwoorden.join(" / ");
+    const jouw = Array.isArray(poging) ? poging[0] : poging;
+    $("jouwAntwoord").textContent = jouw && r.soort !== "perfect" ? `Jij: ${jouw}` : "";
+    $("tip").textContent = [r.tip, woord.info].filter(Boolean).join(" · ");
+    $("volgende").focus({ preventScroll: true });
+
+    // Spreek het goede antwoord uit; Frans woord altijd ook in het Frans
+    await spreek(antwoorden[0], Ant.code);
+    if (Ant.key === A.key && huidig?.woord === woord) {
+      // vraag was Frans -> herhaal het Franse woord nog eens
+      await spreek(woord[V.key][0], V.code);
+    }
+    if (r.goed && huidig?.woord === woord && !$("uitslag").hidden) {
+      setTimeout(() => { if (huidig?.woord === woord && !$("uitslag").hidden) volgende(); }, 900);
+    }
+  }
+
+  // --- knoppen
+  $("mic").onclick = () => startLuisteren();
+  $("herhaal").onclick = () => { actie(); spreek(huidig.woord[huidig.V.key][0], huidig.V.code); };
+  $("typForm").onsubmit = (e) => {
+    e.preventDefault();
+    const v = $("typIn").value.trim();
+    if (v) controleer(v, false);
+  };
+  $("typIn").oninput = actie;
+  $("accenten").onclick = (e) => {
+    const b = e.target.closest(".acc");
+    if (!b) return;
+    const inp = $("typIn");
+    const p = inp.selectionStart ?? inp.value.length;
+    inp.value = inp.value.slice(0, p) + b.textContent + inp.value.slice(inp.selectionEnd ?? p);
+    inp.focus();
+    inp.setSelectionRange(p + 1, p + 1);
+    actie();
+  };
+  $("weetNiet").onclick = () => controleer(null, false);
+  $("volgende").onclick = () => volgende();
+  $("stoppen").onclick = () => naarHome();
+
+  volgende();
+}
+
+start();

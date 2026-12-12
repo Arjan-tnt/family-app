@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Leerspel</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="kop">
+    <button class="logo" id="naarHome" aria-label="Naar start">Leerspel</button>
+    <div class="kop-rechts">
+      <span id="kopNaam"></span>
+      <button class="link" id="uitloggen" hidden>Uitloggen</button>
+    </div>
+  </header>
+
+  <main id="app" aria-live="polite"></main>
+
+  <!-- Inloggen -->
+  <template id="t-login">
+    <section class="kaart smal">
+      <h1>Inloggen</h1>
+      <p class="zacht">Log in met je account van de gezinsapp.</p>
+      <form id="loginForm" class="stapel">
+        <label>E-mail <input type="email" name="email" autocomplete="username" required /></label>
+        <label>Wachtwoord <input type="password" name="pw" autocomplete="current-password" required /></label>
+        <button class="knop groot" type="submit">Inloggen</button>
+        <p class="fout" id="loginFout" role="alert"></p>
+      </form>
+    </section>
+  </template>
+
+  <!-- Startscherm -->
+  <template id="t-home">
+    <section>
+      <h1 id="groet">Hoi!</h1>
+      <p class="zacht" id="modusInfo"></p>
+      <div class="vakken" id="vakken"></div>
+    </section>
+    <section class="kaart">
+      <div class="rij-tussen">
+        <h2>Minuten per dag</h2>
+        <span class="zacht" id="trendTotaal"></span>
+      </div>
+      <div class="grafiek" id="grafiek"></div>
+      <details class="tabel-wissel">
+        <summary>Toon als tabel</summary>
+        <div id="trendTabel"></div>
+      </details>
+    </section>
+  </template>
+
+  <!-- Instellingen voor een vak -->
+  <template id="t-setup">
+    <section class="kaart smal">
+      <h1 id="setupTitel"></h1>
+      <form id="setupForm" class="stapel">
+        <fieldset>
+          <legend>Woordenlijst</legend>
+          <div class="keuzes" id="lijstKeuze"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Richting</legend>
+          <div class="keuzes" id="richtingKeuze"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Antwoorden met</legend>
+          <div class="keuzes">
+            <label class="keuze"><input type="radio" name="invoer" value="spreken" /> <span>Spreken</span></label>
+            <label class="keuze"><input type="radio" name="invoer" value="typen" /> <span>Typen</span></label>
+          </div>
+          <p class="zacht klein" id="micInfo"></p>
+        </fieldset>
+        <button class="knop groot" type="submit">Start</button>
+      </form>
+    </section>
+  </template>
+
+  <!-- Spelen -->
+  <template id="t-spel">
+    <section class="spel">
+      <div class="spelbalk">
+        <div class="pil" title="Tijd tot de pauze"><span class="pil-label">Pauze over</span> <span id="blokTijd">20:00</span></div>
+        <div class="pil"><span class="pil-label">Punten</span> <span id="punten">0</span></div>
+        <div class="pil"><span class="pil-label">Reeks</span> <span id="reeks">0</span></div>
+      </div>
+      <div class="doelbalk" aria-label="Dagdoel"><div id="doelVulling"></div></div>
+      <p class="zacht klein midden" id="doelTekst"></p>
+
+      <div class="kaart vraagkaart">
+        <p class="zacht klein" id="vraagTaal"></p>
+        <div class="vraag" id="vraag"></div>
+        <button class="link" id="herhaal" type="button">Nog eens horen</button>
+
+        <div id="antwoordZone" class="stapel">
+          <button class="mic" id="mic" type="button" aria-label="Spreek je antwoord in">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
+          </button>
+          <p class="zacht klein midden" id="micStatus"></p>
+          <form id="typForm" class="typrij" autocomplete="off">
+            <input id="typIn" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Typ je antwoord" />
+            <button class="knop" type="submit">Check</button>
+          </form>
+          <div class="accenten" id="accenten"></div>
+          <button class="link" id="weetNiet" type="button">Weet ik niet</button>
+        </div>
+
+        <div id="uitslag" class="uitslag" hidden>
+          <p class="oordeel" id="oordeel"></p>
+          <p class="goedantwoord" id="goedAntwoord"></p>
+          <p class="zacht" id="jouwAntwoord"></p>
+          <p class="tip" id="tip"></p>
+          <button class="knop groot" id="volgende" type="button">Volgende</button>
+        </div>
+      </div>
+      <button class="link midden-blok" id="stoppen" type="button">Stoppen</button>
+    </section>
+  </template>
+
+  <!-- Pauze -->
+  <template id="t-pauze">
+    <section class="kaart smal midden pauze">
+      <h1>Pauze!</h1>
+      <p>Je hebt 20 minuten goed gewerkt. Even niks met een scherm: beweeg, drink wat water.</p>
+      <div class="aftellen" id="aftellen">5:00</div>
+      <p class="zacht">Daarna kun je weer verder.</p>
+    </section>
+  </template>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
