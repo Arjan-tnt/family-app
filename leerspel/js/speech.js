@@ -9,15 +9,48 @@ if (window.speechSynthesis) {
   speechSynthesis.addEventListener?.("voiceschanged", laadStemmen);
 }
 
-function kiesStem(lang) {
+// Novelty-/robotstemmen (vooral op iPhone/iPad en Mac) die we nooit kiezen.
+const ROBOT = /eloquence|jacques|grandma|grandpa|grand-m|grand-p|rocko|shelley|flo\b|reed|sandy|eddy|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|novelty/i;
+// Bekende natuurlijke stemmen per taal (Apple, Google, Microsoft).
+const GOED = {
+  fr: /audrey|am[ée]lie|thomas|aur[ée]lie|marie|daniel|denise|henri|eloise|vivienne|google/i,
+  nl: /xander|ellen|claire|fenna|colette|maarten|google/i,
+};
+
+function score(v, lang) {
+  const vl = v.lang.replace("_", "-");
+  let p = 0;
+  if (vl === lang) p += 10;
+  if (/premium/i.test(v.name)) p += 40;
+  if (/enhanced|verbeterd|am[ée]lior[ée]e|neural|natural|online/i.test(v.name)) p += 30;
+  if (GOED[lang.slice(0, 2)]?.test(v.name)) p += 15;
+  if (v.localService === false) p += 5; // cloudstemmen (Chrome/Edge) klinken vaak beter
+  return p;
+}
+
+let gekozen = {}; // lang-prefix -> voiceURI (door de speler gekozen)
+export function zetStem(lang, uri) {
+  gekozen[lang.slice(0, 2)] = uri || null;
+}
+
+/** Bruikbare stemmen voor een taal, beste eerst. */
+export function stemmenVoor(lang) {
   const pre = lang.slice(0, 2);
-  const kandidaten = stemmen.filter((v) => v.lang.replace("_", "-").startsWith(pre));
-  return (
-    kandidaten.find((v) => v.lang.replace("_", "-") === lang && /premium|enhanced|google/i.test(v.name)) ||
-    kandidaten.find((v) => v.lang.replace("_", "-") === lang) ||
-    kandidaten[0] ||
-    null
-  );
+  return stemmen
+    .filter((v) => v.lang.replace("_", "-").startsWith(pre) && !ROBOT.test(v.name))
+    .sort((a, b) => score(b, lang) - score(a, lang));
+}
+
+function kiesStem(lang) {
+  const lijst = stemmenVoor(lang);
+  const uri = gekozen[lang.slice(0, 2)];
+  return (uri && lijst.find((v) => v.voiceURI === uri)) || lijst[0] || null;
+}
+
+export function opStemmen(fn) {
+  if (!window.speechSynthesis?.addEventListener) return () => {};
+  speechSynthesis.addEventListener("voiceschanged", fn);
+  return () => speechSynthesis.removeEventListener("voiceschanged", fn);
 }
 
 export const kanSpreken = !!window.speechSynthesis;

@@ -1,7 +1,7 @@
 import { VAKKEN } from "./vakken/index.js";
 import * as store from "./store.js";
 import { beoordeel } from "./check.js";
-import { spreek, stopSpreken, luister, stopLuisteren, kanLuisteren, waaromNietLuisteren, isIOS } from "./speech.js";
+import { spreek, stopSpreken, luister, stopLuisteren, kanLuisteren, waaromNietLuisteren, isIOS, stemmenVoor, zetStem, opStemmen } from "./speech.js";
 import { tekenTrend, trendTabel } from "./grafiek.js";
 import { BLOK_MINUTEN, PAUZE_MINUTEN, DAGDOEL_PER_VAK, INACTIEF_NA_SEC } from "./config.js";
 
@@ -36,7 +36,12 @@ function shuffle(a) {
 }
 
 // ---------------- Start ----------------
+function laadStemKeuzes() {
+  for (const vak of VAKKEN) for (const t of vak.talen) zetStem(t.code, store.voorkeur("stem." + t.code.slice(0, 2), ""));
+}
+
 async function start() {
+  laadStemKeuzes();
   $("naarHome").onclick = () => naarHome();
   $("uitloggen").onclick = async () => {
     await store.logout();
@@ -186,6 +191,48 @@ function toonSetup(vak) {
   } else {
     $("micInfo").textContent = "Bij spreken kun je ook altijd typen.";
   }
+
+  // Stemkeuze per taal
+  const tekenStemmen = () => {
+    const el = $("stemKeuze");
+    if (!el) return;
+    el.innerHTML = "";
+    for (const t of vak.talen) {
+      const lijst = stemmenVoor(t.code);
+      const rij = document.createElement("div");
+      rij.className = "stemrij";
+      const sel = document.createElement("select");
+      sel.setAttribute("aria-label", "Stem " + t.naam);
+      for (const v of lijst) {
+        const o = document.createElement("option");
+        o.value = v.voiceURI;
+        o.textContent = v.name;
+        sel.appendChild(o);
+      }
+      if (!lijst.length) sel.innerHTML = "<option>Geen stem gevonden</option>";
+      const bewaard = store.voorkeur("stem." + t.code.slice(0, 2), "");
+      if (bewaard && lijst.some((v) => v.voiceURI === bewaard)) sel.value = bewaard;
+      sel.onchange = () => {
+        store.bewaarVoorkeur("stem." + t.code.slice(0, 2), sel.value);
+        zetStem(t.code, sel.value);
+      };
+      const test = document.createElement("button");
+      test.type = "button";
+      test.className = "knop licht";
+      test.textContent = "Test";
+      const voorbeeld = vak.lijsten[0].woorden[1]?.[t.key]?.[0] || t.naam;
+      test.onclick = () => { zetStem(t.code, sel.value); spreek(voorbeeld, t.code); };
+      const label = document.createElement("span");
+      label.textContent = t.naam;
+      rij.append(label, sel, test);
+      el.appendChild(rij);
+    }
+    $("stemTip").textContent = isIOS
+      ? "Klinkt het als een robot? Download een betere stem: Instellingen > Toegankelijkheid > Gesproken materiaal > Stemmen > Frans > kies een stem met (Verbeterd) of (Premium). Herlaad daarna deze pagina."
+      : "Kies de stem die het mooist klinkt. Stemmen met 'Google', 'Natural' of 'Premium' klinken meestal het best.";
+  };
+  tekenStemmen();
+  schermOpruimen = opStemmen(tekenStemmen);
 
   form.onsubmit = (e) => {
     e.preventDefault();
