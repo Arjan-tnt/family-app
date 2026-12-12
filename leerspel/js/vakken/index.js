@@ -2,4 +2,18 @@
 // en zet het hieronder in de lijst.
 import frans from "./frans.js";
 
-export const VAKKEN = [frans];
+// Heeft een vak meerdere lijsten, dan komt er automatisch "Alle woorden" bij
+// (elk woord één keer).
+function metAlles(vak) {
+  if (vak.lijsten.length < 2) return vak;
+  const gezien = new Set();
+  const woorden = [];
+  for (const l of vak.lijsten)
+    for (const w of l.woorden) {
+      const k = JSON.stringify(w);
+      if (!gezien.has(k)) { gezien.add(k); woorden.push(w); }
+    }
+  return { ...vak, lijsten: [...vak.lijsten, { id: "alles", naam: "Alle woorden", woorden }] };
+}
+
+export const VAKKEN = [frans].map(metAlles);
