@@ -264,17 +264,32 @@ function inPauze() {
 
 function toonPauze() {
   toon("t-pauze");
+  // Muziek: de speler kiest een artiest, elke keer het volgende nummer van die artiest.
   if (PAUZE_MUZIEK.length) {
-    const n = store.timerStatus().liedje ?? 0;
-    const lied = PAUZE_MUZIEK[((n % PAUZE_MUZIEK.length) + PAUZE_MUZIEK.length) % PAUZE_MUZIEK.length];
-    $("liedTitel").textContent = lied.titel;
-    const f = document.createElement("iframe");
-    f.src = `https://www.youtube-nocookie.com/embed/${lied.id}?autoplay=1&playsinline=1&rel=0&modestbranding=1`;
-    f.title = lied.titel;
-    f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-    f.allowFullscreen = true;
-    $("video").appendChild(f);
     $("muziek").hidden = false;
+    const knoppen = $("artiesten");
+    const vorige = store.voorkeur("artiest", "");
+    knoppen.innerHTML = PAUZE_MUZIEK.map((a, i) =>
+      `<button type="button" class="artiest${a.naam === vorige ? " gekozen" : ""}" data-i="${i}">${a.naam}</button>`).join("");
+    knoppen.onclick = (e) => {
+      const k = e.target.closest(".artiest");
+      if (!k) return;
+      const a = PAUZE_MUZIEK[+k.dataset.i];
+      const n = store.voorkeur("lied." + a.naam, -1) + 1;
+      store.bewaarVoorkeur("lied." + a.naam, n);
+      store.bewaarVoorkeur("artiest", a.naam);
+      const lied = a.nummers[n % a.nummers.length];
+      knoppen.querySelectorAll(".artiest").forEach((x) => x.classList.toggle("gekozen", x === k));
+      $("liedTitel").textContent = `${a.naam} – ${lied.titel}`;
+      const f = document.createElement("iframe");
+      f.src = `https://www.youtube-nocookie.com/embed/${lied.id}?autoplay=1&playsinline=1&rel=0&modestbranding=1`;
+      f.title = `${a.naam} – ${lied.titel}`;
+      f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      f.allowFullscreen = true;
+      $("video").replaceChildren(f);
+      $("video").hidden = false;
+      $("muziekHint").textContent = "Tik nog een keer op de naam voor het volgende nummer. Start het niet vanzelf? Tik op het filmpje.";
+    };
   }
   const tik = () => {
     const rest = (store.timerStatus().pauzeTot - Date.now()) / 1000;
@@ -339,10 +354,7 @@ function speel(vak, keuze) {
     if (!geladen) { voorLaden++; return; } // speeltijd() telt deze seconden al mee
     vakVandaag++;
     if (vakVandaag % BLOK === 0) {
-      // elke ronde het volgende nummer
-      const liedje = store.voorkeur("liedje", -1) + 1;
-      store.bewaarVoorkeur("liedje", liedje);
-      store.bewaarTimer({ pauzeTot: Date.now() + PAUZE, liedje });
+      store.bewaarTimer({ pauzeTot: Date.now() + PAUZE });
       store.flush();
       spreek("Goed gewerkt! Tijd voor vijf minuten pauze.", "nl-NL");
       toonPauze();

@@ -196,3 +196,9 @@ legend { font-weight: 700; margin-bottom: 8px; }
 .debuglog { position: fixed; left: 0; right: 0; bottom: 0; max-height: 35vh; overflow: auto; margin: 0; padding: 8px; background: rgba(0,0,0,.85); color: #a7f3d0; font: 11px/1.35 ui-monospace, monospace; white-space: pre-wrap; z-index: 99; }
 .vak.leeg { cursor: default; opacity: 0.6; }
 .vak.leeg:hover { border-color: transparent; }
+.artiesten { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.artiest {
+  padding: 12px 18px; min-height: 48px; border-radius: 99px; border: 2px solid var(--rand);
+  background: #fff; font-weight: 700; cursor: pointer;
+}
+.artiest.gekozen { border-color: var(--accent); background: #eef2ff; color: var(--accent-donker); }

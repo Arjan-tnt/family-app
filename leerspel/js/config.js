@@ -12,11 +12,37 @@ export const PAUZE_MINUTEN = 5;   // pauzeduur (spel is dan geblokkeerd)
 export const DAGDOEL_PER_VAK = 20; // minuten per vak per dag
 export const INACTIEF_NA_SEC = 60; // geen actie -> tijd telt niet mee
 
-// Muziek tijdens de pauze (YouTube-video-id's). Elke ronde het volgende nummer.
+// Muziek tijdens de pauze. De speler kiest een artiest; per artiest komt
+// elke keer het volgende nummer. id = YouTube-video-id.
 export const PAUZE_MUZIEK = [
-  { titel: "Freya Skye – Gold's Gone", id: "pbHaLvebMdA" },
-  { titel: "Freya Skye – Walk Over", id: "4XawEYg_Q6E" },
-  { titel: "Freya Skye – Who I Thought I Knew", id: "usqG6n6BWak" },
-  { titel: "Freya Skye – Can't Fake It", id: "QWP9swKl8p4" },
-  { titel: "Freya Skye – Winter Dream", id: "Q8uMYJhK5BA" },
+  {
+    naam: "Freya Skye",
+    nummers: [
+      { titel: "Gold's Gone", id: "pbHaLvebMdA" },
+      { titel: "Walk Over", id: "4XawEYg_Q6E" },
+      { titel: "Who I Thought I Knew", id: "usqG6n6BWak" },
+      { titel: "Can't Fake It", id: "QWP9swKl8p4" },
+      { titel: "Winter Dream", id: "Q8uMYJhK5BA" },
+    ],
+  },
+  {
+    naam: "De Bankzitters",
+    nummers: [
+      { titel: "Iconisch", id: "uWDrQjOd8Mg" },
+      { titel: "Fluitend naar Huis", id: "rxIB0_6QgLQ" },
+      { titel: "Slaaptekort", id: "XBv6Bu-S14k" },
+      { titel: "Entourage", id: "0G_kYNUkxf8" },
+      { titel: "Harder Dan Ik Spenden Kan", id: "dssQS5KzoJM" },
+    ],
+  },
+  {
+    naam: "BLACKPINK",
+    nummers: [
+      { titel: "JUMP", id: "CgCVZdcKcqY" },
+      { titel: "How You Like That", id: "ioNng23DkIM" },
+      { titel: "DDU-DU DDU-DU", id: "IHNzOHi8sJs" },
+      { titel: "Pink Venom", id: "gQlMMD8auMs" },
+      { titel: "Shut Down", id: "POe9SOEKotk" },
+    ],
+  },
 ];
