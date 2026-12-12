@@ -61,5 +61,5 @@ begin
 end;
 $$;
 
-revoke all on function public.add_study_time(date, text, integer) from public;
+revoke all on function public.add_study_time(date, text, integer) from public, anon;
 grant execute on function public.add_study_time(date, text, integer) to authenticated;
