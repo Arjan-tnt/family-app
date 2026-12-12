@@ -2,6 +2,7 @@
 // Elk woord: nl = goede Nederlandse antwoorden, fr = goede Franse antwoorden.
 // Het eerste antwoord in de lijst wordt voorgelezen/getoond als "het" antwoord.
 // info = extra uitleg die na het antwoord getoond wordt.
+// hint = korte aanwijzing onder de vraag, per taal (bv. { nl: "mannelijk" }).
 
 export default {
   id: "frans",
@@ -64,6 +65,63 @@ export default {
         { nl: ["de zus"], fr: ["la sœur"] },
         { nl: ["de tweeling"], fr: ["les jumeaux"], info: "mannelijk meervoud" },
         { nl: ["de hond"], fr: ["le chien"] },
+      ],
+    },
+    {
+      id: "copains",
+      naam: "Les copains",
+      woorden: [
+        { nl: ["gescheiden"], fr: ["divorcé"], info: "scheiden = divorcer" },
+        { nl: ["getrouwd"], fr: ["marié"], info: "trouwen = se marier" },
+        { nl: ["de halfbroer"], fr: ["le demi-frère"] },
+        { nl: ["het enig kind"], fr: ["le fils unique", "la fille unique"] },
+        { nl: ["alleen"], fr: ["seul", "seule"], info: "vrouwelijk: seule" },
+        { nl: ["het kind"], fr: ["l'enfant"], info: "mannelijk of vrouwelijk" },
+        { nl: ["de buurvrouw"], fr: ["la voisine"] },
+        { nl: ["het weekend"], fr: ["le weekend"] },
+        { nl: ["de buurman"], fr: ["le voisin"] },
+        { nl: ["de oom"], fr: ["l'oncle"], info: "mannelijk" },
+        { nl: ["de tante"], fr: ["la tante"] },
+        { nl: ["de vriend"], fr: ["le copain"] },
+        { nl: ["de vriendin"], fr: ["la copine"] },
+        { nl: ["de trein"], fr: ["le train"] },
+        { nl: ["wacht!"], fr: ["attends !"], info: "wachten op = attendre" },
+        { nl: ["de boodschap"], fr: ["le message"] },
+        { nl: ["luisteren", "luisteren naar"], fr: ["écouter"] },
+        { nl: ["de slaapkamer"], fr: ["la chambre"] },
+      ],
+    },
+    {
+      id: "possessifs",
+      naam: "Mon, ma, mes",
+      woorden: [
+        { nl: ["mijn broer"], fr: ["mon frère"] },
+        { nl: ["jouw broer"], fr: ["ton frère"] },
+        { nl: ["zijn broer"], fr: ["son frère"] },
+        { nl: ["haar broer"], fr: ["son frère"] },
+        { nl: ["mijn zus"], fr: ["ma sœur"] },
+        { nl: ["jouw zus"], fr: ["ta sœur"] },
+        { nl: ["zijn zus"], fr: ["sa sœur"] },
+        { nl: ["haar zus"], fr: ["sa sœur"] },
+        { nl: ["mijn ouders"], fr: ["mes parents"] },
+        { nl: ["jouw ouders"], fr: ["tes parents"] },
+        { nl: ["zijn ouders"], fr: ["ses parents"] },
+        { nl: ["haar ouders"], fr: ["ses parents"] },
+      ],
+    },
+    {
+      id: "avoir",
+      naam: "Avoir (hebben)",
+      woorden: [
+        { nl: ["ik heb"], fr: ["j'ai"] },
+        { nl: ["jij hebt"], fr: ["tu as"] },
+        { nl: ["hij heeft"], fr: ["il a"] },
+        { nl: ["zij heeft"], fr: ["elle a"] },
+        { nl: ["men heeft", "wij hebben"], fr: ["on a"] },
+        { nl: ["wij hebben"], fr: ["nous avons", "on a"] },
+        { nl: ["jullie hebben", "u heeft"], fr: ["vous avez"] },
+        { nl: ["zij hebben"], fr: ["ils ont"], hint: { nl: "mannelijk" }, info: "ils = zij (mannelijk of gemengd)" },
+        { nl: ["zij hebben"], fr: ["elles ont"], hint: { nl: "vrouwelijk" }, info: "elles = zij (alleen vrouwelijk)" },
       ],
     },
   ],

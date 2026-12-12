@@ -409,6 +409,9 @@ function speel(vak, keuze) {
 
     $("vraagTaal").textContent = `${V.naam} → ${Ant.naam}`;
     $("vraag").textContent = woord[V.key].join(" / ");
+    const hint = woord.hint?.[V.key];
+    $("vraagHint").textContent = hint ? `(${hint})` : "";
+    $("vraagHint").hidden = !hint;
     $("uitslag").hidden = true;
     $("antwoordZone").hidden = false;
     $("typIn").value = "";
